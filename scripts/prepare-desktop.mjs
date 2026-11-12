@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { buildRnnoise } from './build-rnnoise.mjs';
 const resources = resolve('src-tauri/resources');
 await mkdir(resources, { recursive: true });
 execFileSync(
@@ -26,12 +27,17 @@ await cp('backend/dist/ledad-service', `${resources}/service`, {
 });
 await rm(`${resources}/node`, { force: true });
 const tauriConfig = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
+const target = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos${tauriConfig.bundle.macOS.minimumSystemVersion}`;
+const rnnoise = await buildRnnoise(target);
+await mkdir(`${resources}/licenses`, { recursive: true });
+await cp(rnnoise.license, `${resources}/licenses/RNNoise.txt`);
 execFileSync(
   '/usr/bin/swiftc',
   [
     'native/AudioCapture.swift',
     '-target',
-    `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos${tauriConfig.bundle.macOS.minimumSystemVersion}`,
+    target,
+    ...rnnoise.flags,
     '-o',
     `${resources}/ledad-audio`,
     '-O',

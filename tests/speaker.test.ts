@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { MeetingSpeaker } from '../src/lib/audio/speaker';
 import { createSession } from '../src/lib/session/defaults';
 import type { Utterance } from '../src/lib/session/schema';
-vi.mock('../src/lib/api', () => ({ api: vi.fn(async () => ({ aiMode: 'gemini' })) }));
+vi.mock('../src/lib/api', () => ({ api: vi.fn(async () => ({ aiMode: 'both' })) }));
 vi.mock('../src/lib/desktop', () => ({
   serviceFetch: (...args: unknown[]) => fetch(...(args as Parameters<typeof fetch>)),
 }));
@@ -146,7 +146,7 @@ it.each(['Charon', 'marin', 'cedar'] as const)(
     });
     const { saveVoice, readVoice } = await import('@/components/settings/voice');
     expect(readVoice()).toBeNull();
-    saveVoice('Puck', 'gemini');
+    saveVoice('Puck', 'both');
     const settings = createSession().settings;
     settings.voice = 'Aoede';
     const { speaker } = createSpeaker();
@@ -155,7 +155,7 @@ it.each(['Charon', 'marin', 'cedar'] as const)(
     speaker.start('一つ目の文です。二つ目の文です。', settings);
     await settle();
     expect(requestedVoice()).toBe('Puck');
-    saveVoice(nextVoice, 'gemini');
+    saveVoice(nextVoice, 'both');
     FakeAudio.instances[0].finish();
     await settle();
     expect(requestedVoice()).toBe('Puck');
@@ -163,7 +163,7 @@ it.each(['Charon', 'marin', 'cedar'] as const)(
     speaker.start('次の発言です。', settings);
     await settle();
     expect(requestedVoice()).toBe(nextVoice);
-    expect(readVoice('gemini')).toBe(nextVoice);
+    expect(readVoice('both')).toBe(nextVoice);
     expect(settings.voice).toBe('Aoede');
     speaker.stop();
   },

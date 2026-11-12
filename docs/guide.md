@@ -109,6 +109,8 @@ npm run app:dev
 npm run app:build
 ```
 
+Mac版はRNNoiseでノイズ抑制してからApple / Gemini / OpenAIの聞き取りへ音声を渡します。初回ビルド時のみ、固定バージョンのソース・モデルをGitHub / Xiphから取得してSHA-256を検証します。実行時のモデル取得は不要です。ON/OFFの比較方法は[音声設計](design/04-native/02-audio.md#共通ノイズ抑制)を参照してください。
+
 初回ビルド前に、Xcodeの「Settings」→「Accounts」でApple Accountを登録し、自分のTeamの「Manage Certificates」→「＋」→「Apple Development」から開発用証明書を作成します。個人のMacでの開発には無料のPersonal Teamを使えます。証明書と秘密鍵はログインキーチェーンに保存し、再ビルド時も同じTeamのものを使います。
 
 静的画面・ローカルサービス・Swiftの音声取得モジュールをビルドし、Apple Development証明書による署名と署名検証まで行います。成功すると、起動用の`build/ledad.app`を最新版に差し替え、`build/ledad_<version>_aarch64.dmg`とSHA-256ファイルを生成します。署名済みアプリからDMGだけを再作成する場合は`npm run app:dmg`を使います。アドホック署名・自己署名から切り替えた直後は、一度だけ録音権限の登録し直しや、APIキーへのアクセスの「常に許可」が必要になる場合があります。第三者への配布に必要なDeveloper ID署名・公証は含みません。開発用証明書が複数ある場合は、`APPLE_SIGNING_IDENTITY`に使う証明書の名前またはSHA-1ハッシュを指定します。
@@ -157,6 +159,20 @@ npm test
 npm run lint:python
 npm run test:python
 ```
+
+### 依存パッケージの脆弱性確認
+
+JavaScriptは`package-lock.json`、Pythonは`backend/uv.lock`、Rustは`src-tauri/Cargo.lock`を対象に確認します。Rustの確認には`cargo-audit`が必要です。
+
+```sh
+npm audit
+mkdir -p artifacts/security
+uv export --project backend --frozen --all-groups --no-emit-project --format requirements-txt --output-file artifacts/security/requirements.txt --quiet
+uvx --python 3.13 pip-audit --require-hashes --disable-pip -r artifacts/security/requirements.txt
+cargo audit --file src-tauri/Cargo.lock
+```
+
+`package.json`では、`@typescript-eslint/typescript-estree`が使う`minimatch`だけを`^11.0.1`へ上書きしています。[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)への対応で、上流の依存範囲が修正版へ追従したら解除します。残るRustの警告と対象プラットフォームは[設計課題 T-18](design/99_課題.md#t-18-linuxbsd向け間接依存の警告)を参照してください。
 
 ### カバレッジ
 

@@ -55,7 +55,7 @@ pub fn start_capture(
         .arg(&apple_locale)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .spawn()
         .map_err(|_| "音声入力を起動できません。")?;
     let stdout = child.stdout.take().ok_or("音声を読み取れません。")?;

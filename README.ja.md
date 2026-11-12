@@ -45,7 +45,7 @@ Next.jsが画面とリアルタイムの音声送信を、Pythonが会議デー�
 
 ### APIキーの登録
 
-「設定」→「AI」でOpenAI APIキーを登録してください。Geminiを併用する場合は「Geminiも使う」をオンにし、Gemini APIキーも登録します。
+「設定」→「AI」の「使用するAI」でOpenAI / Gemini / 両方を選び、必要なAPIキーを登録してください。Gemini単独ではOpenAIキーは不要です。Liveの既定は全モードAppleで、保存済みの選択は保持します。
 
 OpenAI互換の接続先（`base_url`）を指定すると、文章・音声処理をその接続先へ送れます。指定中はLiveの聞き取りがApple固定になり、Geminiは使いません。接続先には既存のモデル名とAPI形式への対応が必要です。[接続先の要件](docs/design/05-ai/02-connection.md)を参照してください。
 

@@ -8,7 +8,7 @@ for (const [provider, url, headers] of [
   ],
   [
     'Gemini',
-    'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+    'https://generativelanguage.googleapis.com/v1/models?pageSize=1000',
     { 'x-goog-api-key': process.env.GEMINI_API_KEY },
   ],
 ]) {

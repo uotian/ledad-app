@@ -7,9 +7,12 @@ Frontend・Backend・音声取得機能を一つのMacアプリに同梱しま�
 - **Frontend**：静的ファイルとして同梱し、WebViewに表示します。
 - **Backend**：Pythonの実行環境と依存ライブラリを同梱します。
 - **音声取得**：Swiftの実行ファイルを同梱します。
+- **ノイズ抑制**：RNNoiseのモデルとCライブラリを音声取得実行ファイルへ静的に組み込み、ライセンスを`resources/licenses/RNNoise.txt`へ同梱します。
 - **アプリ本体**：Tauriでウィンドウ・通信・OS連携を管理します。
 
 利用時にPython・Node.js・開発サーバーの導入は不要です。製品版はHTTPサーバーを起動しません。
+
+RNNoiseは`scripts/build-rnnoise.mjs`でソースのコミットとモデルのSHA-256を固定し、ダウンロード内容を検証してビルドします。初回ビルドはGitHub / Xiphへの接続が必要です。検証済みアーカイブは`.tools/rnnoise/`へ置き、アプリ実行時にはダウンロードしません。音声処理と比較方法は[音声取得](02-audio.md#共通ノイズ抑制)を参照してください。
 
 ## 署名と更新
 

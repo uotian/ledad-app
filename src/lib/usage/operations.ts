@@ -6,6 +6,7 @@ const operationOrder = [
   'meeting_insights',
   'meeting_analyze',
   'mention_detection',
+  'name_probability',
   'meeting_mentions',
   'meeting_consultation',
   'meeting_candidates',

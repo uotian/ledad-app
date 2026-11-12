@@ -10,7 +10,7 @@ test('接続先を保存するとApple・OpenAIに限定し、解除で以前の
     route.continue({ url: route.request().url().replace(':4319', ':4320') }),
   );
   await request.put(`${service}/api/connection-settings`, { data: { baseUrl: '' } });
-  await request.put(`${service}/api/ai-settings`, { data: { mode: 'gemini' } });
+  await request.put(`${service}/api/ai-settings`, { data: { mode: 'both' } });
   await request.put(`${service}/api/live-settings`, { data: { provider: 'gemini' } });
   await request.put(`${service}/api/config`, { data: { provider: 'gemini' } });
   await page.addInitScript(() => localStorage.setItem('ledad.language', 'ja'));
@@ -23,7 +23,7 @@ test('接続先を保存するとApple・OpenAIに限定し、解除で以前の
     await open();
     const input = page.getByRole('textbox', { name: '接続先URL（base_url）', exact: true });
     const save = page.getByRole('button', { name: '接続先を保存', exact: true });
-    const gemini = page.getByRole('checkbox', { name: 'Geminiも使う', exact: true });
+    const gemini = page.getByRole('combobox', { name: '使用するAI', exact: true });
     const voice = page.getByRole('combobox', { name: '声の種類', exact: true });
     await voice.selectOption('Aoede');
     await input.fill('https://gateway.example/company/v1/');
@@ -39,7 +39,7 @@ test('接続先を保存するとApple・OpenAIに限定し、解除で以前の
     expect((await (await request.get(`${service}/api/config`)).json()).baseUrl).toBe('');
     await save.click();
     await expect(input).toHaveValue('https://gateway.example/company/v1');
-    await expect(gemini).not.toBeChecked();
+    await expect(gemini).toHaveValue('openai');
     await expect(gemini).toBeDisabled();
     await expect(page.getByRole('combobox', { name: '聞き取り（Live）', exact: true })).toHaveCount(
       0,
@@ -74,7 +74,7 @@ test('接続先を保存するとApple・OpenAIに限定し、解除で以前の
     await input.fill('');
     await save.click();
     await expect(gemini).toBeEnabled();
-    await expect(gemini).toBeChecked();
+    await expect(gemini).toHaveValue('both');
     await expect(page.getByRole('combobox', { name: '聞き取り（Live）', exact: true })).toHaveValue(
       'gemini',
     );

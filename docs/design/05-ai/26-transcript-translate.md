@@ -1,5 +1,7 @@
 # 05.26 Transcript Translate（確定翻訳）
 
+Gemini単独モードでは[Gemini文章処理](03-provider-modes.md)を使います。以下のAPI固有設定はOpenAI・両方モードのものです。プロンプト・入力範囲・出力は共通です。
+
 [Transcribe / Transcript](20-transcribe.md)
 
 Liveで確定した発言・手入力の発言・Fixで再認識した原文の全文を翻訳します。

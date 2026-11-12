@@ -665,6 +665,7 @@ it('聞き取りを再開しても前の録音再認識を取り消さず、画�
     onData(Buffer.alloc(32000, 7).toString('base64'), 0.2);
   });
   vi.spyOn(NativeCapture.prototype, 'stop').mockImplementation(() => {});
+  vi.spyOn(NativeCapture.prototype, 'finish').mockResolvedValue();
   let signal: AbortSignal | undefined;
   let finish!: () => void;
   const onReview = vi.fn((_review, passedSignal) => {
@@ -688,7 +689,7 @@ it('聞き取りを再開しても前の録音再認識を取り消さず、画�
     serverContent: { interimInputTranscription: { text: '前の区間' } },
   } as LiveServerMessage);
   const stopped = listener.stop();
-  expect(onReview).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(onReview).toHaveBeenCalledOnce());
   await listener.start(session.settings, session.id);
   expect(signal?.aborted).toBe(false);
   finish();
@@ -697,41 +698,44 @@ it('聞き取りを再開しても前の録音再認識を取り消さず、画�
     serverContent: { interimInputTranscription: { text: '次の区間' } },
   } as LiveServerMessage);
   const secondStop = listener.stop();
-  expect(onReview).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(onReview).toHaveBeenCalledTimes(2));
   const disposed = listener.stop(false);
   expect(signal?.aborted).toBe(true);
   finish();
   await Promise.all([secondStop, disposed]);
 });
 
-it('合成音声は終了時の残りをGeminiへ送ってから接続を閉じる', async () => {
-  let send!: (data: string, level: number) => void;
-  vi.spyOn(NativeCapture.prototype, 'start').mockImplementation(async (_input, onAudio) => {
-    send = onAudio;
-  });
-  const stop = vi.spyOn(NativeCapture.prototype, 'stop').mockImplementation(() => {});
-  vi.spyOn(NativeCapture.prototype, 'finish').mockImplementation(async () => {
-    expect(stop).not.toHaveBeenCalled();
-    send(Buffer.alloc(3200, 1).toString('base64'), 0.1);
-  });
-  const listener = new MeetingListener({
-    onText: vi.fn(),
-    onInterim: vi.fn(),
-    onStatus: vi.fn(),
-    onError: vi.fn(),
-    onLevel: vi.fn(),
-  });
-  const session = createSession();
-  session.settings.input = 'mixed';
-  await listener.start(session.settings, session.id);
-  await listener.stop();
-  expect(liveEvents.sendRealtimeInput).toHaveBeenCalledWith(
-    expect.objectContaining({
-      audio: expect.objectContaining({ data: Buffer.alloc(3200, 1).toString('base64') }),
-    }),
-  );
-  expect(stop).toHaveBeenCalledOnce();
-});
+it.each(['mixed', 'microphone', 'display'] as const)(
+  '%sはノイズ除去の末尾をGeminiへ送ってから接続を閉じる',
+  async (input) => {
+    let send!: (data: string, level: number) => void;
+    vi.spyOn(NativeCapture.prototype, 'start').mockImplementation(async (_input, onAudio) => {
+      send = onAudio;
+    });
+    const stop = vi.spyOn(NativeCapture.prototype, 'stop').mockImplementation(() => {});
+    vi.spyOn(NativeCapture.prototype, 'finish').mockImplementation(async () => {
+      expect(stop).not.toHaveBeenCalled();
+      send(Buffer.alloc(3200, 1).toString('base64'), 0.1);
+    });
+    const listener = new MeetingListener({
+      onText: vi.fn(),
+      onInterim: vi.fn(),
+      onStatus: vi.fn(),
+      onError: vi.fn(),
+      onLevel: vi.fn(),
+    });
+    const session = createSession();
+    session.settings.input = input;
+    await listener.start(session.settings, session.id);
+    await listener.stop();
+    expect(liveEvents.sendRealtimeInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audio: expect.objectContaining({ data: Buffer.alloc(3200, 1).toString('base64') }),
+      }),
+    );
+    expect(stop).toHaveBeenCalledOnce();
+  },
+);
 
 it('OpenAI LiveはNativeの末尾と確定結果を受け取ってからFixedを作る', async () => {
   vi.useFakeTimers();

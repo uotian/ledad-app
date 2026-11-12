@@ -15,10 +15,16 @@ def create_pricing_snapshot(now=None):
     if captured >= "2027-01-01T00:00:00":
         rate = next(r for r in data["rates"] if r["model"] == "gemini-3.8-flash-lite-tts")
         rate.update(inputUsdPerMillion=1, cachedInputUsdPerMillion=0.25, outputUsdPerMillion=12)
+        rate = next(r for r in data["rates"] if r["model"] == "gemini-3.8-flash")
+        rate.update(inputUsdPerMillion=1.5, cachedInputUsdPerMillion=0.15, outputUsdPerMillion=7.5)
     return Pricing.model_validate(data)
 
 
 def estimate_usd(record, pricing):
+    # Decisions input-only price at the introduction of per-line name probabilities.
+    if record["provider"] == "openai" and record["operation"] == "name_probability":
+        count = record.get("inputTokens")
+        return count * 0.10 / 1_000_000 if count is not None else None
     if record["operation"] == "live_token":
         return 0
     rate = next(

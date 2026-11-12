@@ -1,5 +1,7 @@
 import asyncio
 import base64
+import json
+import math
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -10,6 +12,7 @@ from pydantic_core import from_json
 from ..errors import AppError
 from .audio import wav_bytes
 from .cache import prompt_cache_request
+from .outputs import NAME_PROBABILITY_INSTRUCTIONS
 
 
 class OpenAIProvider:
@@ -164,6 +167,37 @@ class OpenAIProvider:
         self.usage.capture(record, response=response)
         record.provider_request_id = getattr(response, "_request_id", None)
         return response.text
+
+    async def name_probability(self, session_id, text, names):
+        if not names:
+            return {"probability": None}
+        request = {
+            "model": "gpt-6-luna",
+            "input": json.dumps({"names": names, "text": text}, ensure_ascii=False),
+            "questions": [{
+                "type": "predicate", "name": "mentions_name",
+                "instructions": NAME_PROBABILITY_INSTRUCTIONS,
+            }],
+        }
+        async with self.usage.measured("openai", "name_probability", "gpt-6-luna", session_id) as record:
+            self.usage.capture(record, request=request)
+            async with self.client() as client:
+                response = await client.post("/decisions", body=request, cast_to=dict[str, Any])
+            record.provider_request_id = response.get("id")
+            usage = response.get("usage", {})
+            count = usage.get("input_tokens")
+            if type(count) is int and count >= 0:
+                record.input_tokens = record.total_tokens = count
+                record.output_tokens = 0
+            answers = response.get("answers", [])
+            answer = answers[0] if isinstance(answers, list) and len(answers) == 1 and isinstance(answers[0], dict) else {}
+            probability = answer.get("probability")
+            if (answer.get("type") != "predicate" or answer.get("name") != "mentions_name"
+                    or type(probability) not in (int, float) or not math.isfinite(probability)
+                    or not 0 <= probability <= 1):
+                raise AppError("名前の言及確率を取得できませんでした。", 502)
+            self.usage.capture(record, response=response)
+            return {"probability": probability}
 
     async def structured(
         self,

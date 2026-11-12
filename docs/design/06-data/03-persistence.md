@@ -33,32 +33,35 @@ JSONは権限を制限した一時ファイルから、ファイル単位で置�
 
 ```json
 {
+  "version": 2,
   "baseUrl": "",
   "aiMode": "openai",
   "modes": {
-    "openai": { "liveProvider": "openai", "refinementProvider": "openai" },
-    "gemini": { "liveProvider": "gemini", "refinementProvider": "openai" }
+    "openai": { "liveProvider": "apple", "refinementProvider": "openai" },
+    "gemini": { "liveProvider": "apple", "refinementProvider": "gemini" },
+    "both": { "liveProvider": "apple", "refinementProvider": "openai" }
   }
 }
 ```
 
 - `baseUrl`：カスタムOpenAI接続先。空欄は公式接続。旧データで欠けている場合は空欄として読みます。`PUT /api/connection-settings`の`baseUrl`で更新し、通常のモード別設定は保持します。URLの検証・実効値の制限は[AI接続先](../05-ai/02-connection.md)を参照してください。
-- `aiMode`：`openai`（OpenAIのみ） / `gemini`（Geminiも使う）。新規環境は`openai`。
+- `aiMode`：`openai` / `gemini` / `both`（両方）。新規環境は`openai`。
 - `PUT /api/ai-settings`の`mode`で利用モードだけを変更します。`PUT /api/live-settings`と`PUT /api/config`は現在のモードのLive・Fixedだけを変更します。
 - OpenAIのみのLiveはOpenAI / Apple、FixedはOpenAIのみです。Geminiの選択はBackendでも拒否します。
-- 旧`state.json`のLive・FixedはGemini併用モードとしてそのまま引き継ぎ、OpenAIのみの設定を既定値で追加します。`state.json`がない場合は旧`live.json`・`refinement.json`も読み継ぎます。旧ファイルは削除しません。
+- 旧`state.json`のLive・Fixedは両方（`both`）モードとしてそのまま引き継ぎ、OpenAIのみの設定を既定値で追加します。`state.json`がない場合は旧`live.json`・`refinement.json`も読み継ぎます。旧ファイルは削除しません。
 - 保存内容が不正な場合はエラーとし、既定値で上書きしません。ファイル単位の原子的な保存を維持します。
 
 音声出力は選択した声から決めます。localStorageの`ledad.voices`にモード別の声とプロバイダー別の前回の声を保存します。
 
 ```json
 {
-  "modes": { "openai": "cedar", "gemini": "Aoede" },
+  "version": 2,
+  "modes": { "openai": "cedar", "gemini": "Puck", "both": "Aoede" },
   "voices": { "openai": "cedar", "gemini": "Aoede" }
 }
 ```
 
-未保存のモードはOpenAIのみでMarin、Gemini併用でKoreです。旧`ledad.voice`がある場合はGemini併用に読み継ぎ、OpenAIの声ならOpenAIのみでも引き継ぎます。旧キーは残します。OpenAIのみでGeminiの声は利用できません。破損した新形式は保存・読み上げ時にエラーとし、暗黙に初期化しません。
+未保存のモードはOpenAIのみでMarin、Gemini・両方でKoreです。旧`ledad.voice`がある場合は両方に読み継ぎ、各単独モードには同じプロバイダーの声だけ引き継ぎます。旧キーは残します。OpenAIのみでGeminiの声は利用できません。破損した新形式は保存・読み上げ時にエラーとし、暗黙に初期化しません。
 
 会議保存値の声は履歴として保持しますが、新しい発言の読み上げには現在のモード別設定を使います。発言開始時に一度取得し、途中・再開で変更しません。モード別の選択肢と反映タイミングは[AI設定](../02-frontend/01-layout/01.01-setting.md)を参照してください。
 
@@ -98,3 +101,9 @@ JSONは権限を制限した一時ファイルから、ファイル単位で置�
 ### 外観
 
 localStorageの`ledad.theme`に`light` / `dark` / `system`を保存します。未設定・不正値では`light`を使い、保存できない場合もそのウィンドウには選択を即時反映します。会議データやAPI入力には含めません。`system`はOSから実際のライト／ダークを解決し、OSの変更時にも更新します。
+
+### 3モードへの移行（version 2）
+
+旧2モード形式の`gemini`は併用を意味するため、選択とLive・Fixedの値を`both`に移します。新しい`gemini`はApple Live・Gemini Fixedで追加します。保存済みOpenAI Liveは保持し、既定値変更で上書きしません。
+
+声の`ledad.voices`にも`version: 2`を保存します。旧`modes.gemini`を`modes.both`に移し、各プロバイダーの声を保持します。単独モードでは相手側の声を拒否します。新規のGemini・両方はKoreです。

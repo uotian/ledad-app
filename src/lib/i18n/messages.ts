@@ -1,10 +1,16 @@
 export const messages: Record<string, { en: string; zh: string; fr: string }> = {
+  使用するAI: { en: 'AI provider', zh: '使用的AI', fr: 'Fournisseur IA' },
+  両方: { en: 'Both', zh: '两者', fr: 'Les deux' },
   '{count}語': { en: '{count} terms', zh: '{count}词', fr: '{count} termes' },
   ドキュメント: { en: 'Documents', zh: '文档', fr: 'Documents' },
   会話分析: { en: 'Conversation analysis', zh: '对话分析', fr: 'Analyse de la conversation' },
   出典: { en: 'Source', zh: '来源', fr: 'Source' },
   用語: { en: 'Term', zh: '术语', fr: 'Terme' },
-  '用語はまだありません。': { en: 'No terms yet.', zh: '暂无术语。', fr: 'Aucun terme pour le moment.' },
+  '用語はまだありません。': {
+    en: 'No terms yet.',
+    zh: '暂无术语。',
+    fr: 'Aucun terme pour le moment.',
+  },
   音声生成中: { en: 'Generating audio', zh: '正在生成语音', fr: 'Génération audio' },
   読み上げ中: { en: 'Speaking', zh: '正在朗读', fr: 'Lecture en cours' },
   読み上げ失敗: { en: 'Speech failed', zh: '朗读失败', fr: 'Échec de la lecture' },
@@ -300,12 +306,27 @@ export const messages: Record<string, { en: string; zh: string; fr: string }> = 
   資料の追加: { en: 'Add documents', zh: '添加资料', fr: 'Ajouter des documents' },
   会議を始める: { en: 'Start a meeting', zh: '开始会议', fr: 'Démarrer une réunion' },
   '準備しています…': { en: 'Preparing…', zh: '正在准备…', fr: 'Préparation…' },
-  '名前や呼ばれ方をスペース区切りで入力してください。言及の検出に使います。設定はこの端末に保存され、会話分析のときにAIへ送られます。':
+  '名前や呼ばれ方をスペース区切りで入力してください。設定はこの端末に保存され、各行の言及判定と会話分析のときにAIへ送られます。':
     {
-      en: 'Enter your name and other names you go by, separated by spaces. They help detect mentions. Settings are saved on this device and sent to AI for conversation analysis.',
-      zh: '请输入姓名或称呼，用空格分隔。它们用于检测提及。设置保存在本设备上，并在对话分析时发送给 AI。',
-      fr: 'Saisissez votre nom et vos autres appellations, séparés par des espaces, pour détecter les mentions. Ces réglages sont enregistrés sur cet appareil et envoyés à l’IA pour l’analyse de la conversation.',
+      en: 'Enter your name and other names you go by, separated by spaces. They help detect mentions. Settings are saved on this device and sent to AI for per-line mention detection and conversation analysis.',
+      zh: '请输入姓名或称呼，用空格分隔。它们用于检测提及。设置保存在本设备上，并在逐行提及检测和对话分析时发送给 AI。',
+      fr: 'Saisissez votre nom et vos autres appellations, séparés par des espaces, pour détecter les mentions. Ces réglages sont enregistrés sur cet appareil et envoyés à l’IA pour la détection des mentions ligne par ligne et l’analyse de la conversation.',
     },
+  名前の言及確率を再判定: {
+    en: 'Retry name mention probability',
+    zh: '重新判断姓名提及概率',
+    fr: 'Réévaluer la probabilité de mention du nom',
+  },
+  'あなたの名前・呼ばれ方への言及確率（AIの推定）': {
+    en: 'Probability that your name is mentioned (AI estimate)',
+    zh: '提及您的姓名或称呼的概率（AI 估计）',
+    fr: 'Probabilité de mention de votre nom (estimation IA)',
+  },
+  '名前の言及確率 {probability}': {
+    en: 'Name mention probability {probability}',
+    zh: '姓名提及概率 {probability}',
+    fr: 'Probabilité de mention du nom {probability}',
+  },
   会話分析中: { en: 'Analyzing conversation', zh: '会话分析中', fr: 'Analyse de la conversation' },
   '会話分析待ち（あと約{seconds}秒）': {
     en: 'Conversation analysis in ~{seconds}s',
@@ -948,11 +969,7 @@ export const messages: Record<string, { en: string; zh: string; fr: string }> = 
     zh: '无法保存 Live 语音识别服务设置。',
     fr: 'Impossible d’enregistrer le fournisseur de transcription Live.',
   },
-  'macOS 26以降でMac内で文字起こしします。初回は会議の言語モデルをダウンロードします。': {
-    en: 'On macOS 26 or later, transcription runs on this Mac. The meeting language model downloads on first use.',
-    zh: '在 macOS 26 或更新版本上，转写在这台 Mac 运行。首次使用时会下载会议语言模型。',
-    fr: 'Sous macOS 26 ou ultérieur, la transcription s’effectue sur ce Mac. Le modèle de langue de la réunion est téléchargé à la première utilisation.',
-  },
+
   '翻訳・候補・要約': {
     en: 'Translation, drafts, summaries',
     zh: '翻译、候选内容、摘要',

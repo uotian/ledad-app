@@ -8,12 +8,12 @@ from ledad.errors import AppError
 
 def test_state_persists_both_choices(tmp_path):
     config = Config(tmp_path)
-    assert config.live_provider() == "openai"
+    assert config.live_provider() == "apple"
     assert config.refinement_provider() == "openai"
-    config.save_mode("gemini")
+    config.save_mode("both")
     config.save_live_provider("apple")
     config.save_refinement_provider("gemini")
-    assert json.loads((tmp_path / "state.json").read_text())["modes"]["gemini"] == {
+    assert json.loads((tmp_path / "state.json").read_text())["modes"]["both"] == {
         "liveProvider": "apple",
         "refinementProvider": "gemini",
     }
@@ -69,7 +69,7 @@ def test_invalid_legacy_does_not_create_state(tmp_path):
 
 def test_failed_write_keeps_previous_state(tmp_path, monkeypatch):
     config = Config(tmp_path)
-    config.save_mode("gemini")
+    config.save_mode("both")
     config.save_live_provider("apple")
     previous = (tmp_path / "state.json").read_text()
 
@@ -90,8 +90,8 @@ def test_modes_restore_choices_and_reject_disallowed_providers(tmp_path):
     with pytest.raises(AppError):
         config.save_refinement_provider("gemini")
     config.save_live_provider("apple")
-    config.save_mode("gemini")
-    assert config.live_provider() == "gemini"
+    config.save_mode("both")
+    assert config.live_provider() == "apple"
     assert config.refinement_provider() == "openai"
     config.save_live_provider("openai")
     config.save_refinement_provider("gemini")
@@ -99,7 +99,7 @@ def test_modes_restore_choices_and_reject_disallowed_providers(tmp_path):
     assert config.live_provider() == "apple"
     assert config.refinement_provider() == "openai"
     config = Config(tmp_path)
-    config.save_mode("gemini")
+    config.save_mode("both")
     assert config.live_provider() == "openai"
     assert config.refinement_provider() == "gemini"
 
@@ -107,14 +107,14 @@ def test_modes_restore_choices_and_reject_disallowed_providers(tmp_path):
 def test_previous_state_migrates_without_losing_choices(tmp_path):
     (tmp_path / "state.json").write_text('{"liveProvider":"apple","refinementProvider":"gemini"}')
     config = Config(tmp_path)
-    assert config.public()["aiMode"] == "gemini"
+    assert config.public()["aiMode"] == "both"
     assert config.live_provider() == "apple"
     assert config.refinement_provider() == "gemini"
 
 
 def test_custom_endpoint_overrides_without_destroying_preferences(tmp_path):
     config = Config(tmp_path)
-    config.save_mode('gemini')
+    config.save_mode('both')
     config.save_live_provider('openai')
     config.save_refinement_provider('gemini')
     config.save_base_url(' https://gateway.example/company/v1/ ')
@@ -124,11 +124,11 @@ def test_custom_endpoint_overrides_without_destroying_preferences(tmp_path):
     assert restored.refinement_provider() == 'openai'
     assert restored.public()['aiMode'] == 'openai'
     assert restored.public()['models']['transcription'] == 'Apple SpeechTranscriber'
-    for change in [lambda: restored.save_mode('gemini'), lambda: restored.save_live_provider('openai'), lambda: restored.save_refinement_provider('gemini')]:
+    for change in [lambda: restored.save_mode('both'), lambda: restored.save_live_provider('openai'), lambda: restored.save_refinement_provider('gemini')]:
         with pytest.raises(AppError):
             change()
     restored.save_base_url('')
-    assert restored.public()['aiMode'] == 'gemini'
+    assert restored.public()['aiMode'] == 'both'
     assert restored.live_provider() == 'openai'
     assert restored.refinement_provider() == 'gemini'
 
@@ -152,3 +152,40 @@ def test_invalid_saved_endpoint_is_not_silently_reset(tmp_path):
     with pytest.raises(AppError):
         config.public()
     assert json.loads(path.read_text())['baseUrl'] == 'not-a-url'
+
+
+@pytest.mark.parametrize('mode', ['openai', 'gemini', 'both'])
+def test_three_modes_default_to_apple_and_enforce_provider_boundary(tmp_path, mode):
+    config = Config(tmp_path)
+    config.save_mode(mode)
+    assert config.live_provider() == 'apple'
+    assert config.refinement_provider() == ('gemini' if mode == 'gemini' else 'openai')
+    assert config.text_provider() == ('gemini' if mode == 'gemini' else 'openai')
+    for provider in ['openai', 'gemini']:
+        if mode == 'both' or provider == mode:
+            config.require_provider(provider)
+            config.save_live_provider(provider)
+        else:
+            with pytest.raises(AppError):
+                config.require_provider(provider)
+            with pytest.raises(AppError):
+                config.save_live_provider(provider)
+            with pytest.raises(AppError):
+                config.save_refinement_provider(provider)
+
+
+def test_two_mode_settings_migrate_to_both_once(tmp_path):
+    path = tmp_path / 'state.json'
+    path.write_text(json.dumps({'aiMode': 'gemini', 'baseUrl': '', 'modes': {
+        'openai': {'liveProvider': 'openai', 'refinementProvider': 'openai'},
+        'gemini': {'liveProvider': 'gemini', 'refinementProvider': 'openai'},
+    }}))
+    config = Config(tmp_path)
+    assert config.public()['aiMode'] == 'both'
+    assert config.live_provider() == 'gemini'
+    config.save_mode('gemini')
+    assert Config(tmp_path).public()['aiMode'] == 'gemini'
+    assert config.live_provider() == 'apple'
+    assert config.refinement_provider() == 'gemini'
+    config.save_mode('openai')
+    assert config.live_provider() == 'openai'

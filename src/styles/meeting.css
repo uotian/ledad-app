@@ -818,3 +818,21 @@ fieldset.meeting-left {
 .candidate-speak.button {
   flex-shrink: 0;
 }
+
+.transcript-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: start;
+}
+.name-probability {
+  color: var(--muted);
+  font-size: calc(11px * var(--text-scale, 1));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 4ch;
+  text-align: right;
+  border: 0;
+  padding: 0;
+  background: none;
+}

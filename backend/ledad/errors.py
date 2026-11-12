@@ -31,6 +31,7 @@ AI_OPERATIONS = {
     "transcript_preview": "Live翻訳",
     "meeting_insights": "会話分析",
     "meeting_analyze": "Analyze",
+    "name_probability": "名前の言及確率",
     "mention_detection": "言及判定",
     "meeting_mentions": "言及整理",
     "meeting_consultation": "Chat",

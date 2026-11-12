@@ -26,8 +26,15 @@ def prompt(name):
 
 
 class MeetingAI:
-    def __init__(self, provider):
-        self.provider = provider
+    def __init__(self, provider, gemini=None):
+        self.openai = provider
+        self.gemini = gemini
+
+    @property
+    def provider(self):
+        if self.gemini and self.openai.config.text_provider() == "gemini":
+            return self.gemini
+        return self.openai
 
     async def prepare_document(self, session, content):
         return await self.provider.structured(

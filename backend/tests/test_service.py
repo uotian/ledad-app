@@ -33,7 +33,8 @@ async def create(service, mode="audience"):
 
 @pytest.mark.parametrize("legacy_profile", [False, True])
 async def test_profile_names_are_not_sent_as_transcription_hints(service, legacy_profile):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
+    service.config.save_live_provider("gemini")
     data = await create(service)
     extra = {"profile": {"name": "ポケカメン kimono コレコレ", "aliases": ""}} if legacy_profile else {}
     service.gemini.live_token = AsyncMock(return_value={"token": "test"})
@@ -493,7 +494,8 @@ async def test_live_usage_only_updates_own_running_record(service):
 
 
 async def test_credentials_never_returned(service):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
+    service.config.save_live_provider("gemini")
     service.config.openai_key = "sk-test-secret"
     service.config.stt_model = "test-live"
     service.config.fix_stt_model = "test-fixed"
@@ -522,7 +524,7 @@ async def test_refinement_provider_persists_and_rejects_unknown_values(service):
     from ledad.config import Config
 
     assert (await request(service, "/api/config")).value["refinementProvider"] == "openai"
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
     for provider, model in [("gemini", "gemini-3.5-transcribe"), ("openai", "gpt-transcribe")]:
         result = await request(service, "/api/config", "PUT", {"provider": provider})
         assert result.status == 200
@@ -536,7 +538,7 @@ async def test_refinement_provider_persists_and_rejects_unknown_values(service):
 async def test_live_provider_persists_and_keeps_fixed_choice(service):
     from ledad.config import Config
 
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
     service.config.save_refinement_provider("gemini")
     for provider, model in [("apple", "Apple SpeechTranscriber"), ("gemini", service.config.stt_model), ("openai", service.config.openai_live_stt_model)]:
         result = await request(service, "/api/live-settings", "PUT", {"provider": provider})
@@ -1037,7 +1039,8 @@ async def test_legacy_documents_remain_local_until_explicit_shared_preparation(s
 
 
 async def test_live_token_receives_only_glossary_terms(service, document, reference):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
+    service.config.save_live_provider("gemini")
     session = service.sessions.create()
     session.documents = [document]
     session.document_reference = reference
@@ -1069,6 +1072,7 @@ async def test_usage_returns_record_cost_from_meeting_snapshot(service):
 
 @pytest.mark.parametrize("voice", ["marin", "cedar", "Kore", "Aoede", "Puck", "Charon"])
 async def test_speech_routes_by_selected_voice(service, voice):
+    service.config.save_mode("both")
     session = await create(service)
     service.ai.provider.speech = AsyncMock(return_value=(b"openai", "audio/wav"))
     service.gemini.speech = AsyncMock(return_value=(b"gemini", "audio/wav"))
@@ -1121,14 +1125,14 @@ async def test_ai_mode_api_restricts_and_restores_settings(service):
     assert (await request(service, "/api/live-settings", "PUT", {"provider": "gemini"})).status == 400
     for invalid in ["invalid", None, 1]:
         assert (await request(service, "/api/ai-settings", "PUT", {"mode": invalid})).status == 400
-    response = await request(service, "/api/ai-settings", "PUT", {"mode": "gemini"})
+    response = await request(service, "/api/ai-settings", "PUT", {"mode": "both"})
     assert response.status == 200
-    assert response.value["liveProvider"] == "gemini"
+    assert response.value["liveProvider"] == "apple"
     assert response.value["refinementProvider"] == "openai"
     assert (await request(service, "/api/config", "PUT", {"provider": "gemini"})).status == 200
     await request(service, "/api/ai-settings", "PUT", {"mode": "openai"})
     assert service.config.refinement_provider() == "openai"
-    response = await request(service, "/api/ai-settings", "PUT", {"mode": "gemini"})
+    response = await request(service, "/api/ai-settings", "PUT", {"mode": "both"})
     assert response.value["refinementProvider"] == "gemini"
 
 
@@ -1148,3 +1152,39 @@ async def test_custom_endpoint_blocks_cloud_live_and_gemini_speech(service):
     service.ai.provider.live_token.assert_not_called()
     service.gemini.live_token.assert_not_called()
     service.gemini.speech.assert_not_called()
+
+
+@pytest.mark.parametrize('mode,other,voice', [('gemini', 'openai', 'marin'), ('openai', 'gemini', 'Kore')])
+async def test_single_provider_mode_blocks_cross_provider_requests(service, mode, other, voice):
+    service.config.save_mode(mode)
+    session = await create(service)
+    service.ai.openai.live_token = AsyncMock()
+    service.ai.openai.speech = AsyncMock()
+    service.gemini.live_token = AsyncMock()
+    service.gemini.speech = AsyncMock()
+    assert (await request(service, '/api/live-token', 'POST', {
+        'sessionId': session['id'], 'provider': other,
+    })).status == 400
+    assert (await request(service, '/api/speech', 'POST', {
+        'sessionId': session['id'], 'text': 'test', 'language': 'en', 'voice': voice,
+    })).status == 400
+    for provider in [service.ai.openai, service.gemini]:
+        provider.live_token.assert_not_awaited()
+        provider.speech.assert_not_awaited()
+
+
+async def test_gemini_mode_routes_name_probability_without_openai(service):
+    service.config.save_mode('gemini')
+    session = await create(service)
+    active = service.sessions.read(session['id'])
+    active.status = 'active'
+    service.sessions.save(active)
+    service.ai.openai.name_probability = AsyncMock(side_effect=AssertionError('OpenAI called'))
+    service.gemini.name_probability = AsyncMock(return_value={'probability': .6})
+    response = await request(service, f"/api/sessions/{session['id']}/name-probability", 'POST', {
+        'text': '内藤さんお願いします', 'profile': {'name': '内藤', 'aliases': ''},
+    })
+    assert response.status == 200
+    assert response.value == {'probability': .6}
+    service.ai.openai.name_probability.assert_not_awaited()
+    service.gemini.name_probability.assert_awaited_once()

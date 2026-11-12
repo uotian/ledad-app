@@ -2,6 +2,8 @@
 
 [AI Overview](00-overview.md)
 
+Gemini単独モードでは[Gemini文章処理](03-provider-modes.md)を使います。以下のAPI固有設定はOpenAI・両方モードのものです。プロンプト・入力範囲・出力は共通です。
+
 本人の質問に回答する相談機能です。
 
 ## 基本情報

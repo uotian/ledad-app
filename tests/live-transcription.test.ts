@@ -9,9 +9,12 @@ type Events = {
   onerror: () => void;
   onclose: () => void;
 };
-const mock = vi.hoisted(() => ({ connect: vi.fn(), api: vi.fn() }));
+const mock = vi.hoisted(() => ({ client: vi.fn(), connect: vi.fn(), api: vi.fn() }));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
+    constructor(options: unknown) {
+      mock.client(options);
+    }
     live = { connect: mock.connect };
   },
 }));
@@ -29,6 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-05T00:00:00Z'));
   sockets = [];
+  mock.client.mockClear();
   mock.api.mockReset().mockImplementation(async (path) =>
     path === '/api/live-token'
       ? {
@@ -121,7 +125,7 @@ it('遅れた終了・確定通知が次の区切りを遅らせない', async (
   expect(sockets[0].sendRealtimeInput).toHaveBeenLastCalledWith({ audioStreamEnd: true });
 });
 
-it('初回・3分ごとの接続更新で名前設定をSTTへ送らない', async () => {
+it('初回・3分ごとの接続更新でv1betaを使い、名前設定をSTTへ送らない', async () => {
   let name = '内藤芳彦';
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ name, aliases: '' }) });
   await connection.start(30);
@@ -129,6 +133,10 @@ it('初回・3分ごとの接続更新で名前設定をSTTへ送らない', asy
   name = '内藤さん';
   await vi.advanceTimersByTimeAsync(3 * minute + 1500);
   expect(tokens()).toHaveLength(2);
+  expect(mock.client.mock.calls).toEqual([
+    [{ apiKey: 'short-token', httpOptions: { apiVersion: 'v1beta' } }],
+    [{ apiKey: 'short-token', httpOptions: { apiVersion: 'v1beta' } }],
+  ]);
   expect(JSON.parse(tokens()[1][1].body)).toEqual({
     sessionId: 'meeting-id', provider: 'gemini',
   });

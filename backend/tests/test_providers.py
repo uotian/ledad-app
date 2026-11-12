@@ -8,7 +8,6 @@ from uuid import uuid4
 import httpx
 import pytest
 from google import genai
-from google.genai import types
 from openai import AsyncOpenAI
 
 from ledad.ai.audio import wav_bytes
@@ -173,19 +172,15 @@ async def test_openai_invalid_response_preserves_usage_and_fails(service, monkey
 
 def gemini_mock(service, monkeypatch, handler):
     service.config.gemini_key = "test"
-    monkeypatch.setattr(
-        service.gemini,
-        "client",
-        lambda: genai.Client(
-            api_key="test",
-            http_options=types.HttpOptions(
-                api_version="v1beta",
-                timeout=60000,
-                retry_options=types.HttpRetryOptions(attempts=0),
-                httpx_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-            ),
-        ),
-    )
+    client = genai.Client
+
+    def create_client(**kwargs):
+        kwargs["http_options"].httpx_async_client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        return client(**kwargs)
+
+    monkeypatch.setattr("ledad.ai.gemini.genai.Client", create_client)
 
 
 @pytest.mark.parametrize(
@@ -193,10 +188,12 @@ def gemini_mock(service, monkeypatch, handler):
 )
 @pytest.mark.parametrize("vad_ms", [50, 100, 200, 300, 500])
 async def test_gemini_auth_token_wire_constraints(service, monkeypatch, language, code, vad_ms):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
+    service.config.save_live_provider("gemini")
     requests = []
 
     def handle(request):
+        assert request.url.path == "/v1beta/auth_tokens"
         requests.append(json.loads(request.content))
         return httpx.Response(200, json={"name": "auth_tokens/test"})
 
@@ -246,6 +243,7 @@ async def test_gemini_speech_actual_sdk_request(service, monkeypatch, language, 
     audio = wav_bytes(bytes(3200))
 
     def handle(request):
+        assert request.url.path == "/v1beta/interactions"
         requests.append(json.loads(request.content))
         return httpx.Response(
             200,
@@ -307,11 +305,12 @@ async def test_gemini_no_hidden_sdk_retries(service, monkeypatch):
 
 
 async def test_gemini_refine_translates_recording_not_live_fragments(service, monkeypatch, document, reference):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
     service.config.save_refinement_provider("gemini")
     requests = []
 
     def handle(request):
+        assert request.url.path == "/v1beta/interactions"
         requests.append(json.loads(request.content))
         return httpx.Response(
             200,
@@ -371,7 +370,7 @@ async def test_speech_timeout_is_failed_but_user_cancellation_is_cancelled(
 async def test_refinement_translation_retry_does_not_retranscribe_or_return_partial(
     service, monkeypatch, succeeds
 ):
-    service.config.save_mode("gemini")
+    service.config.save_mode("both")
     service.config.save_refinement_provider("gemini")
     calls = 0
     private_text = "PRIVATE_RECORDING_123"
@@ -717,3 +716,129 @@ async def test_endpoint_rotation_replaces_client_and_default_ignores_environment
         assert str(restored.base_url) == 'https://api.openai.com/v1/'
         assert restored is not original
     assert custom.is_closed()
+
+
+def gemini_response(text, model='gemini-3.5-flash-lite', status='completed'):
+    return {'id': 'gemini-text', 'model': model, 'status': status,
+            'steps': [{'type': 'model_output', 'content': [{'type': 'text', 'text': text}]}],
+            'usage': {'total_input_tokens': 120, 'total_output_tokens': 80,
+                      'total_tokens': 200, 'total_cached_tokens': 20, 'total_thought_tokens': 10}}
+
+
+@pytest.mark.parametrize('name', [
+    'document_preparation', 'transcript_translation', 'transcript_preview',
+    'meeting_minutes', 'meeting_candidates', 'meeting_analyze', 'meeting_consultation',
+])
+async def test_gemini_structured_wire_and_usage_without_openai_key(service, monkeypatch, name):
+    service.config.save_mode('gemini')
+    sent = []
+    def handle(request):
+        assert request.url.path == "/v1/interactions"
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=gemini_response('{"reply":"回答"}', sent[-1]['model']))
+    gemini_mock(service, monkeypatch, handle)
+    service.ai.openai.structured = AsyncMock(side_effect=AssertionError('OpenAI called'))
+    session = service.sessions.create()
+    assert service.ai.provider is service.gemini
+    result = await service.ai.provider.structured(
+        Consultation, name, 'instructions', {'text': '対象文'}, session.id,
+        include_usage_id=True,
+    )
+    assert result['reply'] == '回答'
+    assert sent[0]['store'] is False
+    assert sent[0]['system_instruction'] == 'instructions'
+    assert sent[0]['response_format']['mime_type'] == 'application/json'
+    assert sent[0]['model'] == ('gemini-3.8-flash' if name == 'meeting_consultation' else 'gemini-3.5-flash-lite')
+    record = service.usage.read(result['usageId'])
+    assert record.provider == 'gemini' and record.status == 'completed'
+    assert (record.input_tokens, record.output_tokens, record.cached_tokens) == (120, 80, 20)
+    assert record.reasoning_tokens == 10
+    service.ai.openai.structured.assert_not_awaited()
+    if name == 'transcript_preview':
+        response = await service.dispatch({'id': str(uuid4()), 'method': 'POST',
+            'path': f'/api/sessions/{session.id}/usage/{record.id}/unused'})
+        assert response.status == 200
+        assert service.usage.read(record.id).unused
+
+
+async def test_gemini_document_preserves_all_multimodal_inputs(service, monkeypatch):
+    from ledad.ai.outputs import DocumentReference
+    sent = []
+    def handle(request):
+        assert request.url.path == "/v1/interactions"
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=gemini_response('{"summary":"資料","glossary":["Ledad"]}'))
+    gemini_mock(service, monkeypatch, handle)
+    content = [{'type': 'input_text', 'text': '全テキスト'},
+               {'type': 'input_image', 'image_url': 'data:image/png;base64,aW1hZ2U='},
+               {'type': 'input_file', 'file_data': 'data:application/pdf;base64,cGRm', 'filename': 'a.pdf'}]
+    result = await service.gemini.structured(DocumentReference, 'document_preparation', 'read', {}, None, content=content)
+    assert result['glossary'] == ['Ledad']
+    assert sent[0]['input'][0]['content'] == [
+        {'type': 'text', 'text': '全テキスト'},
+        {'type': 'image', 'mime_type': 'image/png', 'data': 'aW1hZ2U='},
+        {'type': 'document', 'mime_type': 'application/pdf', 'data': 'cGRm'},
+    ]
+
+
+@pytest.mark.parametrize('value', ['{"probability":0.75}', '{"probability":2}', '{"probability":"0.5"}', '{"probability":true}', '{}'])
+async def test_gemini_name_probability_validates_result(service, monkeypatch, value):
+    gemini_mock(service, monkeypatch, lambda r: httpx.Response(200, json=gemini_response(value)))
+    if value == '{"probability":0.75}':
+        assert await service.gemini.name_probability(None, '内藤さん', ['内藤']) == {'probability': .75}
+    else:
+        with pytest.raises(AppError):
+            await service.gemini.name_probability(None, '内藤さん', ['内藤'])
+    assert await service.gemini.name_probability(None, '文', []) == {'probability': None}
+
+
+@pytest.mark.parametrize('complete', [True, False])
+async def test_gemini_chat_stream_validates_completion_and_records_usage(service, monkeypatch, complete):
+    chunks = ['{"reply":"こん', 'にちは"}']
+    events = [{'event_type': 'step.delta', 'index': 0, 'delta': {'type': 'text', 'text': t}} for t in chunks]
+    if complete:
+        events.append({'event_type': 'interaction.completed', 'interaction': gemini_response('', 'gemini-3.8-flash')})
+    payload = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events)
+    gemini_mock(service, monkeypatch, lambda r: httpx.Response(200, text=payload, headers={'content-type': 'text/event-stream'}))
+    on_text = AsyncMock()
+    call = service.gemini.structured(Consultation, 'meeting_consultation', 'reply', {}, None, on_text=on_text)
+    if complete:
+        assert await call == {'reply': 'こんにちは'}
+        assert service.usage.list()[0]['totalTokens'] == 200
+    else:
+        with pytest.raises(AppError):
+            await call
+        assert service.usage.list()[0]['status'] == 'failed'
+    assert on_text.call_args_list[0].args == ('こん',)
+    assert on_text.call_args_list[-1].args == ('こんにちは',)
+
+
+async def test_gemini_only_fixed_and_translation_use_gemini(service, monkeypatch):
+    service.config.save_mode('gemini')
+    sent = []
+    def handle(request):
+        data = json.loads(request.content)
+        expected_version = "v1beta" if data["model"] == service.config.fix_stt_model else "v1"
+        assert request.url.path == f"/{expected_version}/interactions"
+        sent.append(data)
+        text = '元の発言' if data['model'] == service.config.fix_stt_model else '{"translation":"Translated"}'
+        return httpx.Response(200, json=gemini_response(text, data['model']))
+    gemini_mock(service, monkeypatch, handle)
+    service.ai.openai.transcribe = AsyncMock(side_effect=AssertionError('OpenAI called'))
+    service.ai.openai.structured = AsyncMock(side_effect=AssertionError('OpenAI called'))
+    session = service.sessions.create()
+    result = await service.refinement.run(session, bytes(32000), [], 'en', [])
+    assert result['text'] == '元の発言' and result['translation'] == 'Translated'
+    assert [item['model'] for item in sent] == ['gemini-3.5-transcribe', 'gemini-3.5-flash-lite']
+    assert {record['provider'] for record in service.usage.list()} == {'gemini'}
+
+
+async def test_gemini_failure_never_falls_back_to_openai(service):
+    service.config.save_mode('gemini')
+    service.config.openai_key = 'test-unused'
+    service.ai.openai.structured = AsyncMock(side_effect=AssertionError('OpenAI called'))
+    session = service.sessions.create()
+    with pytest.raises(AppError, match='Gemini APIキー'):
+        await service.ai.translate('text', [], 'en', session)
+    service.ai.openai.structured.assert_not_awaited()
+    assert service.usage.list()[0]['provider'] == 'gemini'

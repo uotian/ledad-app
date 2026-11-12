@@ -2,6 +2,8 @@
 
 [AI Overview](00-overview.md) / [AIサポート](../02-frontend/03-meeting/02.02-ai-support.md)
 
+Gemini単独モードでは[Gemini文章処理](03-provider-modes.md)を使います。以下のAPI固有設定はOpenAI・両方モードのものです。プロンプト・入力範囲・出力は共通です。
+
 会話に応じてTopics・@You・Chat/Askの入力候補と、[認識用の用語](28-glossary.md)をまとめて生成します。
 
 ## 基本情報

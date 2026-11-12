@@ -65,13 +65,13 @@ class Service:
         self.sessions = Sessions(config)
         self.usage = Usage(config)
         self.diagnostics = Diagnostics(config)
-        self.ai = MeetingAI(OpenAIProvider(config, self.usage))
         self.gemini = GeminiProvider(config, self.usage)
+        self.ai = MeetingAI(OpenAIProvider(config, self.usage), self.gemini)
         self.refinement = Refinement(config, self.usage, self.diagnostics, self.ai, self.gemini)
         self.document_preparation_lock = asyncio.Lock()
 
     async def close(self):
-        await self.ai.provider.close()
+        await self.ai.openai.close()
 
     async def dispatch(self, input, on_text=None):
         request = None
@@ -138,6 +138,7 @@ class Service:
             "minutes",
             "translate-transcript",
             "analyze",
+            "name-probability",
             "mentions",
             "refine-transcripts",
             "commands",
@@ -164,7 +165,7 @@ class Service:
             return Response(self.config.public())
         if path == "/api/connection-settings" and verb == "PUT":
             settings = body(request, contracts.ConnectionSettings)
-            if self.ai.provider._active:
+            if self.ai.openai._active:
                 raise AppError("AI処理が完了してから接続先を変更してください。", 409)
             self.config.save_base_url(settings.base_url)
             return Response(self.config.public())
@@ -218,14 +219,18 @@ class Service:
             if self.config.base_url():
                 raise AppError("カスタム接続先の使用中はLiveにAppleを使用してください。")
             session = self.sessions.read(data.session_id)
-            provider = self.ai.provider if (data.provider or self.config.live_provider()) == "openai" else self.gemini
+            selected = data.provider or self.config.live_provider()
+            self.config.require_provider(selected)
+            provider = self.ai.openai if selected == "openai" else self.gemini
             return Response(await provider.live_token(session, glossary_for(session)))
         if path == "/api/speech" and verb == "POST":
             data = body(request, contracts.Speech)
             self.sessions.read(data.session_id)
             if self.config.base_url() and data.voice not in ("marin", "cedar"):
                 raise AppError("カスタム接続先の使用中はGeminiを利用できません。")
-            provider = self.ai.provider if data.voice in ("marin", "cedar") else self.gemini
+            selected = "openai" if data.voice in ("marin", "cedar") else "gemini"
+            self.config.require_provider(selected)
+            provider = self.ai.openai if selected == "openai" else self.gemini
             audio, mime = await provider.speech(
                 data.session_id, data.text, data.language, data.voice
             )
@@ -249,7 +254,6 @@ class Service:
                 record = self.usage.read(parts[5])
                 if (
                     record.session_id != session.id
-                    or record.provider != "openai"
                     or record.operation != "transcript_preview"
                     or record.status != "completed"
                 ):
@@ -481,6 +485,13 @@ class Service:
                     data.previous.wire() if data.previous else None,
                 )
             )
+        if action == "name-probability":
+            data = body(request, contracts.NameProbability)
+            if session.status != "active":
+                raise AppError("名前の言及判定は会議中に利用できます。")
+            return Response(await self.ai.provider.name_probability(
+                session.id, data.text, data.profile.names(),
+            ))
         if action == "analyze":
             data = body(request, contracts.AnalyzeRequest)
             if session.status != "active":

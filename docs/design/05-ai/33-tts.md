@@ -6,7 +6,7 @@
 
 ## 利用先の選択（v0.7.2）
 
-設定の「音声出力」でOpenAI / Geminiを選び、続けて「声の種類」でその利用先の声を選びます。OpenAIのみのモードではOpenAI固定、Gemini併用ではGeminiが既定です。声とモードの保存・移行は[アプリ設定](../06-data/03-persistence.md#アプリ設定)を参照してください。
+設定の「音声出力」でOpenAI / Geminiを選び、続けて「声の種類」でその利用先の声を選びます。単独モードは選んだプロバイダー固定、両方モードではGeminiが既定です。声とモードの保存・移行は[アプリ設定](../06-data/03-persistence.md#アプリ設定)を参照してください。
 
 Backendは検証済みの声から利用先を決定します。発言開始時にFrontendが現在のモードを取得して声を固定し、途中の区間や再開で利用先を変更しません。設定取得に失敗した場合も読み上げを失敗として扱い、自動フォールバックは行いません。
 
@@ -19,6 +19,8 @@ OpenAIは`POST /audio/speech`、モデルは`OPENAI_TTS_MODEL`（既定`gpt-4o-m
 実装：[OpenAIProvider.speech](../../../backend/ledad/ai/openai.py)。API仕様：[OpenAI Text to speech](https://developers.openai.com/api/docs/guides/text-to-speech)。
 
 ## Geminiの基本情報
+
+音声出力設定のため`v1beta`を維持します。[APIバージョンの選択理由](02-connection.md#geminiのsdkとapiバージョン)を参照してください。
 
 | 項目                              | 内容                                                |
 | --------------------------------- | --------------------------------------------------- |

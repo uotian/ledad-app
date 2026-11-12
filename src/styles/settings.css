@@ -64,12 +64,9 @@
   gap: 8px 12px;
   font-size: calc(10px * var(--text-scale, 1));
 }
-.settings-models-heading label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.settings-models-heading > select {
+  width: auto;
   margin-left: auto;
-  cursor: pointer;
 }
 .settings-models-heading > strong {
   font-size: calc(13px * var(--text-scale, 1));

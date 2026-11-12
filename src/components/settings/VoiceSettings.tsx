@@ -2,7 +2,14 @@
 import { useState } from 'react';
 import type { Settings } from '@/lib/session/schema';
 import { useI18n } from './LanguageProvider';
-import { readVoice, saveVoice, rememberedVoice, voiceProvider, type AIMode } from './voice';
+import {
+  readVoice,
+  saveVoice,
+  rememberedVoice,
+  voiceProvider,
+  type AIMode,
+  type AIProvider,
+} from './voice';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 
 export default function VoiceSettings({
@@ -32,13 +39,13 @@ export default function VoiceSettings({
       setState((previous) => ({ ...previous, error: '声の設定を保存できませんでした。' }));
     }
   }
-  const provider = voice ? voiceProvider(voice) : mode;
+  const provider = voice ? voiceProvider(voice) : mode === 'openai' ? 'openai' : 'gemini';
   return (
     <>
       <dt id="speech-provider-label">{t('音声出力')}</dt>
       <dd>
-        {mode === 'openai' ? (
-          <span>{models?.openai || t('確認中')}</span>
+        {mode !== 'both' ? (
+          <span>{models?.[mode] || t('確認中')}</span>
         ) : (
           <select
             aria-labelledby="speech-provider-label"
@@ -46,7 +53,7 @@ export default function VoiceSettings({
             disabled={disabled || !voice || !models}
             onChange={(e) => {
               try {
-                change(rememberedVoice(e.target.value as AIMode));
+                change(rememberedVoice(e.target.value as AIProvider));
               } catch {
                 setState((previous) => ({ ...previous, error: '声の設定を読み込めません。' }));
               }

@@ -4,12 +4,14 @@
 
 2026-10-14時点の作業ツリーにあるAI呼び出しを整理します。各ページには、実行条件、プロンプトに渡す情報、APIパラメータ、出力・反映先、実装参照を記載します。モデル名はコードの既定値であり、プロバイダー側の最新モデル一覧ではありません。
 
+利用モード別の送信先・モデルは[利用モードとGemini文章処理](03-provider-modes.md)を参照してください。以下の文章処理のOpenAIモデルはOpenAI・両方モードの既定値です。
+
 ## ページ構成
 
 | 番号                                                  | 用途                                    | 呼び出し・既定モデル               |
 | ----------------------------------------------------- | --------------------------------------- | ---------------------------------- |
 | [01 Usage](01-usage.md)                               | 全処理共通の利用記録・API詳細・概算料金 | 外部APIの台帳                      |
-| [10 Document](10-document.md)                         | 全資料から参照文・用語集を生成          | OpenAI `gpt-6-luna`固定            |
+| [10 Document](10-document.md)                         | 全資料から参照文・用語集を生成          | OpenAI `gpt-6-luna`            |
 | [20 Transcribe / Transcript](20-transcribe.md)        | 音声認識と翻訳の全体像                  | 以下の21〜27                       |
 | [21 Live / Gemini](21-live-gemini.md)                 | ストリーミング認識                      | `gemini-3.5-transcribe-live`       |
 | [22 Live / Apple](22-live-apple.md)                   | 端末内認識                              | Apple SpeechTranscriber            |
@@ -25,6 +27,7 @@
 | [34 Summarize](34-summarize.md)                       | 終了後の議事録・要約                    | OpenAI `gpt-6-luna`                |
 
 カスタム接続先の経路・制約・適用タイミングは[AI接続先](02-connection.md)を参照してください。
+GeminiのSDK更新と、処理別の`v1` / `v1beta`の使い分けは[APIバージョン](02-connection.md#geminiのsdkとapiバージョン)を参照してください。
 
 ## AIの実行場所と接続経路
 

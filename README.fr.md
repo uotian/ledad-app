@@ -45,7 +45,7 @@ Si macOS bloque cette application dont vous avez vérifié la provenance, fermez
 
 ### Enregistrer les clés API
 
-Ajoutez votre clé API OpenAI dans Réglages → IA. Pour utiliser également Gemini, cochez l’option Gemini et ajoutez sa clé.
+Dans Réglages → IA, choisissez OpenAI, Gemini ou les deux, puis ajoutez les clés nécessaires. Gemini fonctionne sans clé OpenAI. La transcription Live utilise Apple par défaut dans tous les modes ; les choix déjà enregistrés sont conservés.
 
 Une `base_url` personnalisée compatible avec OpenAI permet de traiter le texte et l’audio via ce point de connexion. Dans ce cas, la transcription Live utilise Apple et Gemini est désactivé. Le serveur doit prendre en charge les modèles et formats API existants ; voir les [conditions de connexion](docs/design/05-ai/02-connection.md).
 

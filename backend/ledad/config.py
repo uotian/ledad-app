@@ -17,6 +17,8 @@ class Config:
     gemini_key: str = ""
     openai_model: str = "gpt-6-luna"
     consultation_model: str = "gpt-6.1-sol"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_consultation_model: str = "gemini-3.8-flash"
     stt_model: str = "gemini-3.5-transcribe-live"
     fix_stt_model: str = "gemini-3.5-transcribe"
     openai_stt_model: str = "gpt-transcribe"
@@ -32,6 +34,8 @@ class Config:
             gemini_key=os.environ.get("GEMINI_API_KEY", ""),
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
             consultation_model=os.environ.get("OPENAI_CONSULTATION_MODEL", "gpt-6.1-sol"),
+            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+            gemini_consultation_model=os.environ.get("GEMINI_CONSULTATION_MODEL", "gemini-3.8-flash"),
             stt_model=os.environ.get("GEMINI_STT_MODEL", "gemini-3.5-transcribe-live"),
             fix_stt_model=os.environ.get("GEMINI_FIX_STT_MODEL", "gemini-3.5-transcribe"),
             openai_stt_model=os.environ.get("OPENAI_STT_MODEL", "gpt-transcribe"),
@@ -61,19 +65,30 @@ class Config:
                     if legacy
                     else {
                         "aiMode": "openai",
+                        "version": 2,
                         "modes": self._defaults(),
                     }
                 )
             if not isinstance(state, dict):
                 raise ValueError()
             if "aiMode" not in state:
-                self._validate_choices(state, "gemini")
-                state = {"aiMode": "gemini", "modes": {**self._defaults(), "gemini": state}}
+                self._validate_choices(state, "both")
+                state = {"version": 2, "aiMode": "both", "modes": {**self._defaults(), "both": state}}
                 migrated = True
-            if state["aiMode"] not in ("openai", "gemini"):
+            if "version" not in state:
+                self._validate_choices(state["modes"]["openai"], "openai")
+                self._validate_choices(state["modes"]["gemini"], "both")
+                if state["aiMode"] not in ("openai", "gemini"):
+                    raise ValueError()
+                state["modes"]["both"] = state["modes"].pop("gemini")
+                state["modes"]["gemini"] = self._defaults()["gemini"]
+                state["aiMode"] = "both" if state["aiMode"] == "gemini" else "openai"
+                state["version"] = 2
+                migrated = True
+            if state.get("version") != 2 or state["aiMode"] not in ("openai", "gemini", "both"):
                 raise ValueError()
             state["baseUrl"] = self._validate_base_url(state.get("baseUrl", ""))
-            for mode in ("openai", "gemini"):
+            for mode in ("openai", "gemini", "both"):
                 self._validate_choices(state["modes"][mode], mode)
         except (OSError, ValueError, KeyError, TypeError):
             raise AppError("AI設定を読み込めません。", 500) from None
@@ -84,8 +99,9 @@ class Config:
     @staticmethod
     def _defaults():
         return {
-            "openai": {"liveProvider": "openai", "refinementProvider": "openai"},
-            "gemini": {"liveProvider": "gemini", "refinementProvider": "openai"},
+            "openai": {"liveProvider": "apple", "refinementProvider": "openai"},
+            "gemini": {"liveProvider": "apple", "refinementProvider": "gemini"},
+            "both": {"liveProvider": "apple", "refinementProvider": "openai"},
         }
 
     @staticmethod
@@ -93,9 +109,9 @@ class Config:
         if (
             not isinstance(choices, dict)
             or choices["liveProvider"]
-            not in (("openai", "apple", "gemini") if mode == "gemini" else ("openai", "apple"))
+            not in (("openai", "apple", "gemini") if mode == "both" else (mode, "apple"))
             or choices["refinementProvider"]
-            not in (("openai", "gemini") if mode == "gemini" else ("openai",))
+            not in (("openai", "gemini") if mode == "both" else (mode,))
         ):
             raise ValueError()
 
@@ -136,7 +152,7 @@ class Config:
         write_json(self.data_dir / "state.json", state)
 
     def save_mode(self, mode):
-        if mode not in ("openai", "gemini"):
+        if mode not in ("openai", "gemini", "both"):
             raise AppError("利用するAIを選んでください。")
         state = self._state()
         if state["baseUrl"]:
@@ -172,6 +188,16 @@ class Config:
     def save_live_provider(self, provider):
         self._save_provider("liveProvider", provider)
 
+    def text_provider(self):
+        state = self._state()
+        return "gemini" if not state["baseUrl"] and state["aiMode"] == "gemini" else "openai"
+
+    def require_provider(self, provider):
+        state = self._state()
+        mode = "openai" if state["baseUrl"] else state["aiMode"]
+        if provider not in ("openai", "gemini") or (mode != "both" and provider != mode):
+            raise AppError("この利用モードでは選択できないプロバイダーです。")
+
     def refinement_models(self):
         return {"openai": self.openai_stt_model, "gemini": self.fix_stt_model}
 
@@ -196,10 +222,10 @@ class Config:
             "refinementModels": self.refinement_models(),
             "speechModels": {"openai": self.openai_tts_model, "gemini": self.tts_model},
             "models": {
-                "generation": self.openai_model,
+                "generation": self.gemini_model if mode == "gemini" else self.openai_model,
                 "transcription": live_models[live_provider],
                 "refinement": self.refinement_models()[provider],
-                "consultation": self.consultation_model,
+                "consultation": self.gemini_consultation_model if mode == "gemini" else self.consultation_model,
                 "speech": self.openai_tts_model if mode == "openai" else self.tts_model,
             },
         }

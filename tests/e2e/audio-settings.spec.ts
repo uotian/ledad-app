@@ -285,10 +285,10 @@ test('声の種類を会議中のAPI設定で変更し、再読込後も保持�
     await page.goto(`/session/?id=${session.id}`);
     await page.getByRole('button', { name: '設定', exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
-    if (!(await page.getByRole('checkbox', { name: 'Geminiも使う', exact: true }).isChecked())) {
-      await page.getByRole('checkbox', { name: 'Geminiも使う', exact: true }).click();
-    }
-    await expect(page.getByRole('checkbox', { name: 'Geminiも使う', exact: true })).toBeChecked();
+    const mode = page.getByRole('combobox', { name: '使用するAI', exact: true });
+    await mode.selectOption('both');
+    await expect(mode).toHaveValue('both');
+    await page.getByRole('combobox', { name: '音声出力', exact: true }).selectOption('gemini');
     const voice = page.getByRole('combobox', { name: '声の種類', exact: true });
     await expect(voice).toBeEnabled();
     await voice.selectOption('Puck');
@@ -300,10 +300,7 @@ test('声の種類を会議中のAPI設定で変更し、再読込後も保持�
     await page.reload();
     await page.getByRole('button', { name: '設定', exact: true }).click();
     await page.getByRole('tab', { name: 'AI', exact: true }).click();
-    if (!(await page.getByRole('checkbox', { name: 'Geminiも使う', exact: true }).isChecked())) {
-      await page.getByRole('checkbox', { name: 'Geminiも使う', exact: true }).click();
-    }
-    await expect(page.getByRole('checkbox', { name: 'Geminiも使う', exact: true })).toBeChecked();
+    await expect(mode).toHaveValue('both');
     await expect(voice).toHaveValue('Puck');
     expect((await (await request.get(`${service}/api/sessions/${session.id}`)).json()).status).toBe(
       'active',

@@ -4,6 +4,8 @@
 
 Backendの`live-token`で一時トークンを取得し、FrontendのGoogle GenAI SDKからLiveへ直接接続します。自然言語のsystem promptは渡さず、文字起こし設定と音声を渡します。
 
+SDK 3系でもトークン発行・Live接続は`v1beta`を明示します。[APIバージョンの選択理由](02-connection.md#geminiのsdkとapiバージョン)を参照してください。
+
 ## 基本情報
 
 | 項目                                             | 内容                                                                                                   |

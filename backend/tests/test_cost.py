@@ -145,3 +145,17 @@ def test_openai_live_duration_and_old_snapshot(service, status):
         cost = meeting_cost(session, [live])['openai']
         assert cost['yen'] == pytest.approx(1.5 * .017 * 157.58)
         assert cost['incomplete'] is False
+
+
+@pytest.mark.parametrize('date,multiplier', [('2026-10-22T00:00:00Z', 1), ('2027-01-01T00:00:00Z', 2)])
+def test_gemini_text_prices_include_cached_input_and_future_flash_rate(service, date, multiplier):
+    session = service.sessions.create()
+    session.pricing = create_pricing_snapshot(date)
+    for model, inp, cached, output in [
+        ('gemini-3.5-flash-lite', .30, .03, 2.5),
+        ('gemini-3.8-flash', .75 * multiplier, .075 * multiplier, 3.75 * multiplier),
+    ]:
+        records = [record(session, provider='gemini', model=model, operation='name_probability')]
+        cost = meeting_cost(session, records)['gemini']
+        assert cost['yen'] == pytest.approx((200 * inp + 800 * cached + 200 * output) / 1e6 * 157.58)
+        assert not cost['incomplete']

@@ -105,7 +105,7 @@ export class MeetingListener {
           },
         );
         if (generation === this.generation) {
-          this.nativeNeedsFinish = liveProvider === 'apple' || settings.input === 'mixed';
+          this.nativeNeedsFinish = true;
           if (liveProvider === 'apple') {
             this.appleLimitTimer = setTimeout(() => {
               void this.stop();
@@ -438,7 +438,12 @@ export class MeetingListener {
         .then(async () => {
           if (generation !== this.generation) return;
           if (this.connection instanceof OpenAILiveTranscription) await this.connection.finish();
-          if (generation === this.generation) return this.stopNow(true);
+          if (generation === this.generation) {
+            const saved = this.stopNow(true);
+            // 音声の終了後は、Fixedの完了を待たずに次の聞き取りを開始できます。
+            this.finishing = undefined;
+            return saved;
+          }
         })
         .finally(() => {
           if (this.finishing === finishing) this.finishing = undefined;

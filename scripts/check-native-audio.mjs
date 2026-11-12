@@ -1,6 +1,7 @@
 // Run on macOS 27+ with Xcode 27: node scripts/check-native-audio.mjs
 // Add --microphone to verify recovery on the default microphone (existing permission required).
 import assert from 'node:assert/strict';
+import { buildRnnoise } from './build-rnnoise.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,13 +10,14 @@ import { join } from 'node:path';
 const source = await readFile('native/AudioCapture.swift', 'utf8');
 const config = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
 const target = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos${config.bundle.macOS.minimumSystemVersion}`;
-const flags = ['-target', target, '-warnings-as-errors'];
-execFileSync('swiftc', ['-typecheck', ...flags, 'native/AudioCapture.swift'], {
-  stdio: 'inherit',
-});
 const directory = await mkdtemp(join(tmpdir(), 'ledad-audio-check-'));
+const rnnoise = await buildRnnoise(target);
+const flags = [...rnnoise.flags, '-target', target, '-warnings-as-errors', '-module-cache-path', join(directory, 'modules')];
 assert.ok(source.includes('let args = CommandLine.arguments'), 'Native entry point not found');
 try {
+  execFileSync('swiftc', ['-typecheck', ...flags, 'native/AudioCapture.swift'], {
+    stdio: 'inherit',
+  });
   const file = join(directory, 'main.swift');
   const executable = join(directory, 'check');
   await writeFile(
@@ -138,7 +140,7 @@ extension AppleTranscriber {
 
 extension PcmMixer {
   static func checkDelayRecovery() {
-    let output = PcmOutput()
+    let output = PcmOutput(denoise: false)
     var received: [Int16] = []
     output.onBuffer = { buffer in
       received.append(contentsOf: UnsafeBufferPointer(start: buffer.int16ChannelData![0], count: Int(buffer.frameLength)))
@@ -178,7 +180,7 @@ extension PcmMixer {
   }
 
   static func checkMixing() {
-    let output = PcmOutput()
+    let output = PcmOutput(denoise: false)
     var received: [Int16] = []
     output.onBuffer = { buffer in
       received.append(contentsOf: UnsafeBufferPointer(start: buffer.int16ChannelData![0], count: Int(buffer.frameLength)))
@@ -215,16 +217,18 @@ extension PcmMixer {
 }
 
 extension MicrophoneCapture {
-  static func checkRecovery() async throws {
+  static func checkRecovery(processing: MicrophoneProcessing) async throws {
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       fatalError("Microphone check requires existing microphone permission")
     }
-    let output = PcmOutput()
+    let output = PcmOutput(denoise: false)
     let lock = NSLock()
     var buffers = 0
     output.onBuffer = { _ in lock.withLock { buffers += 1 } }
-    let microphone = MicrophoneCapture(output: output, bufferSize: 1024)
+    let microphone = MicrophoneCapture(output: output, bufferSize: 1024, processing: processing)
     try microphone.start()
+    assert(microphone.engine.inputNode.isVoiceProcessingEnabled == (processing != .off))
+    assert(microphone.engine.inputNode.isVoiceProcessingAGCEnabled == (processing == .voice))
     for attempt in 0..<6 {
       let before = lock.withLock { buffers }
       if attempt > 0 {
@@ -238,6 +242,8 @@ extension MicrophoneCapture {
         try await Task.sleep(for: .milliseconds(100))
       }
       assert(microphone.engine.isRunning && lock.withLock { buffers > before }, "Input must recover after configuration change")
+      assert(microphone.engine.inputNode.isVoiceProcessingEnabled == (processing != .off))
+      assert(microphone.engine.inputNode.isVoiceProcessingAGCEnabled == (processing == .voice))
     }
     microphone.stop()
     let stoppedCount = lock.withLock { buffers }
@@ -247,10 +253,81 @@ extension MicrophoneCapture {
   }
 }
 
-if CommandLine.arguments.contains("--apple-overflow") {
+assert(MicrophoneProcessing.resolve(override: nil) == .off)
+assert(MicrophoneProcessing.resolve(override: "invalid") == nil)
+for mode in MicrophoneProcessing.allCases {
+  assert(MicrophoneProcessing.resolve(override: mode.rawValue) == mode)
+}
+
+if CommandLine.arguments.contains("--denoise-config") {
+  emit(["enabled": NoiseSuppressor.enabled])
+} else if CommandLine.arguments.contains("--denoise") {
+  func run(_ sizes: [Int], noise: Bool = false) -> [Float] {
+    let denoiser = NoiseSuppressor()
+    var received: [Float] = []
+    var offset = 0
+    let collect: (AVAudioPCMBuffer, Double?) -> Void = { buffer, time in
+      assert(abs(time! - (1000 + Double(received.count) / 48000)) < 0.000001)
+      received.append(contentsOf: UnsafeBufferPointer(
+        start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+    }
+    for size in sizes {
+      let buffer = AVAudioPCMBuffer(pcmFormat: denoiser.format, frameCapacity: AVAudioFrameCount(size))!
+      buffer.frameLength = AVAudioFrameCount(size)
+      for i in 0..<size {
+        let value = sin(Double(offset + i) * 12.9898) * 43758.5453
+        buffer.floatChannelData![0][i] = noise
+          ? Float(value - floor(value) - 0.5) * 0.6
+          : Float(sin(Double(offset + i) * 0.08)) * 0.3
+      }
+      denoiser.append(buffer, at: 1000 + Double(offset) / 48000, emit: collect)
+      offset += size
+    }
+    denoiser.finish(emit: collect)
+    denoiser.finish { _, _ in fatalError("Do not flush twice") }
+    let late = AVAudioPCMBuffer(pcmFormat: denoiser.format, frameCapacity: 480)!
+    late.frameLength = 480
+    denoiser.append(late, at: 2000) { _, _ in fatalError("Reject late audio") }
+    assert(received.count == offset, "Preserve duration, including the partial tail")
+    assert(received.allSatisfy { $0.isFinite && abs($0) <= 1 })
+    return received
+  }
+  let whole = run([48000 + 137])
+  let chunks = run([1, 479, 1024, 2057, 40000, 4576])
+  assert(whole == chunks, "Buffer boundaries must not change denoising")
+  assert(run([1]).count == 1)
+  assert(run([]).isEmpty)
+  assert(whole.contains { abs($0) > 0.001 }, "Do not mute the entire signal")
+  let noise = run([96000], noise: true)
+  let power = noise.suffix(48000).reduce(0.0) { $0 + Double($1 * $1) } / 48000
+  assert(power < 0.015, "Suppress steady synthetic noise, not just pass it through")
+  let output = PcmOutput(denoise: true)
+  var received = 0
+  output.onBuffer = { received += Int($0.frameLength) }
+  let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
+  let input = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48137)!
+  input.frameLength = 48137
+  for i in 0..<48137 {
+    input.floatChannelData![0][i] = Float(sin(Double(i) * 0.08)) * 0.3
+  }
+  output.send(input)
+  output.finish()
+  assert(received == 16045, "Keep the partial tail in the providers' 16kHz PCM: \\(received)")
+  output.finish()
+  output.send(input)
+  assert(received == 16045)
+  // Time the same optimized RNNoise model, without IPC or capture hardware.
+  let denoiser = NoiseSuppressor()
+  input.frameLength = 48000
+  let started = CFAbsoluteTimeGetCurrent()
+  for _ in 0..<10 { denoiser.append(input, at: nil) { _, _ in } }
+  denoiser.finish { _, _ in }
+  emit(["type": "checked", "denoise": true, "seconds": CFAbsoluteTimeGetCurrent() - started,
+        "audioSeconds": 10])
+} else if CommandLine.arguments.contains("--apple-overflow") {
   if #available(macOS 26.0, *) { AppleTranscriber.checkOverflow() }
 } else if CommandLine.arguments.contains("--missing-timestamp") {
-  let output = PcmOutput()
+  let output = PcmOutput(denoise: false)
   output.mixer = PcmMixer(output: output)
   let buffer = AVAudioPCMBuffer(pcmFormat: output.target, frameCapacity: 1600)!
   buffer.frameLength = 1600
@@ -262,8 +339,10 @@ if CommandLine.arguments.contains("--apple-overflow") {
 } else if CommandLine.arguments.contains("--microphone") {
   Task { @MainActor in
     do {
-      try await MicrophoneCapture.checkRecovery()
-      emit(["type": "checked", "recoveries": 5])
+      for mode in MicrophoneProcessing.allCases {
+        try await MicrophoneCapture.checkRecovery(processing: mode)
+      }
+      emit(["type": "checked", "recoveries": 15])
       exit(0)
     } catch { fatalError("Microphone recovery check failed: \\(error)") }
   }
@@ -275,14 +354,14 @@ if CommandLine.arguments.contains("--apple-overflow") {
   for channel in 0..<2 {
     for frame in 0..<4800 { buffer.floatChannelData![channel][frame] = 0.1 }
   }
-  let stopped = PcmOutput()
+  let stopped = PcmOutput(denoise: false)
   stopped.onBuffer = { _ in fatalError("Stopped input must not publish late buffers") }
   stopped.finish()
   stopped.finish()
   stopped.send(buffer)
   stopped.send(AVReadOnlyAudioPCMBuffer(copying: buffer))
-  PcmOutput().send(buffer)
-  PcmOutput().send(AVReadOnlyAudioPCMBuffer(copying: buffer))
+  PcmOutput(denoise: false).send(buffer)
+  PcmOutput(denoise: false).send(AVReadOnlyAudioPCMBuffer(copying: buffer))
   // macOS Voice Processing can expose a discrete layout that maps to silence by default.
   let microphoneFormat = AVAudioFormat(
     commonFormat: .pcmFormatFloat32, sampleRate: 48000, interleaved: false,
@@ -293,7 +372,7 @@ if CommandLine.arguments.contains("--apple-overflow") {
     microphoneBuffer.floatChannelData![channel].initialize(
       repeating: channel == 0 ? 0.1 : -0.3, count: 4800)
   }
-  let microphone = PcmOutput()
+  let microphone = PcmOutput(denoise: false)
   microphone.channelMap = [0]
   microphone.send(AVReadOnlyAudioPCMBuffer(copying: microphoneBuffer))
   PcmMixer.checkMixing()
@@ -369,19 +448,37 @@ if CommandLine.arguments.contains("--apple-overflow") {
     );
   }
   console.log('Native shutdown: late PCM rejected; pending finalization and final results awaited; overflow and missing timestamp reported.');
+  for (const [setting, enabled] of [['rnnoise', true], ['off', false]]) {
+    assert.deepEqual(JSON.parse(execFileSync(executable, ['--denoise-config'], {
+      encoding: 'utf8', env: { ...process.env, LEDAD_DENOISE: setting },
+    })), { enabled });
+  }
+  assert.throws(() => execFileSync(executable, ['--denoise-config'], {
+    encoding: 'utf8', env: { ...process.env, LEDAD_DENOISE: 'invalid' },
+  }), (error) => error.status === 1 && JSON.parse(error.stdout).type === 'error');
+  const denoise = execFileSync(executable, ['--denoise'], {
+    encoding: 'utf8', timeout: 30000, maxBuffer: 4 * 1024 * 1024,
+  }).trim().split('\n').map(JSON.parse);
+  const measurement = denoise.at(-1);
+  assert.equal(measurement.denoise, true);
+  assert.equal(measurement.audioSeconds, 10);
+  assert.ok(Number.isFinite(measurement.seconds) && measurement.seconds > 0);
+  assert.equal(denoise.filter((event) => event.type === 'audio')
+    .reduce((bytes, event) => bytes + Buffer.from(event.data, 'base64').length, 0), 32090);
+  console.log(`RNNoise: frame boundaries, timestamps, tail, stop and 16kHz output pass; 10s audio in ${measurement.seconds.toFixed(3)}s.`);
   if (process.argv.includes('--microphone')) {
     const recoveryEvents = execFileSync(executable, ['--microphone'], {
       encoding: 'utf8',
-      timeout: 30000,
+      timeout: 90000,
       maxBuffer: 4 * 1024 * 1024,
     })
       .trim()
       .split('\n')
       .map(JSON.parse);
-    assert.deepEqual(recoveryEvents.at(-1), { type: 'checked', recoveries: 5 });
+    assert.deepEqual(recoveryEvents.at(-1), { type: 'checked', recoveries: 15 });
     assert.ok(recoveryEvents.some((event) => event.type === 'audio'));
     console.log(
-      'Microphone: initial capture, 5 configuration-change recoveries and stop isolation pass.',
+      'Microphone: off/echo/voice each pass initial capture, 5 configuration-change recoveries, processing state and stop isolation.',
     );
   }
 } finally {

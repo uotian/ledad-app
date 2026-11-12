@@ -3,6 +3,7 @@ import { useDialogDismiss } from '@/hooks/useDialogDismiss';
 import TextSizeSettings from './TextSizeSettings';
 import ThemeSettings from './ThemeSettings';
 import VoiceSettings from './VoiceSettings';
+import type { AIMode } from './voice';
 import AnalyzeIntervalSettings from './AnalyzeIntervalSettings';
 import NameSettings from './profile/NameSettings';
 import LanguageSettings from './LanguageSettings';
@@ -16,7 +17,7 @@ import Button from '@/components/ui/Button';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 type Config = {
   baseUrl: string;
-  aiMode: 'openai' | 'gemini';
+  aiMode: AIMode;
   openai: boolean;
   gemini: boolean;
   liveProvider: 'gemini' | 'apple' | 'openai';
@@ -66,8 +67,8 @@ export default function SettingsDialog({
     setError('');
     try {
       await desktopInvoke('save_keys', {
-        openai,
-        gemini: config?.aiMode === 'gemini' ? gemini : '',
+        openai: config?.aiMode !== 'gemini' ? openai : '',
+        gemini: config?.aiMode !== 'openai' ? gemini : '',
       });
       setOpenai('');
       setGemini('');
@@ -169,20 +170,22 @@ export default function SettingsDialog({
               </Button>
             </div>
           </div>
-          <label className="field">
-            {t('OpenAI APIキー')}{' '}
-            <span className="settings-key-status">
-              {config?.openai ? t('設定済み') : t('未設定')}
-            </span>
-            <input
-              type="password"
-              autoComplete="off"
-              value={openai}
-              onChange={(e) => setOpenai(e.target.value)}
-              placeholder={config?.openai ? t('変更する場合だけ入力') : t('APIキーを入力')}
-            />
-          </label>
-          {config?.aiMode === 'gemini' && (
+          {config?.aiMode !== 'gemini' && (
+            <label className="field">
+              {t('OpenAI APIキー')}{' '}
+              <span className="settings-key-status">
+                {config?.openai ? t('設定済み') : t('未設定')}
+              </span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={openai}
+                onChange={(e) => setOpenai(e.target.value)}
+                placeholder={config?.openai ? t('変更する場合だけ入力') : t('APIキーを入力')}
+              />
+            </label>
+          )}
+          {config && config.aiMode !== 'openai' && (
             <label className="field">
               {t('Gemini APIキー')}{' '}
               <span className="settings-key-status">
@@ -199,20 +202,17 @@ export default function SettingsDialog({
           )}
           <div className="settings-models">
             <div className="settings-models-heading">
-              <strong>{t('使用するモデル')}</strong>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={config?.aiMode === 'gemini'}
-                  disabled={!config || !!config.baseUrl || savingSetting || busy}
-                  onChange={(e) =>
-                    void changeSetting('/api/ai-settings', {
-                      mode: e.target.checked ? 'gemini' : 'openai',
-                    })
-                  }
-                />
-                {t('Geminiも使う')}
-              </label>
+              <strong id="ai-mode-label">{t('使用するAI')}</strong>
+              <select
+                aria-labelledby="ai-mode-label"
+                value={config?.aiMode ?? 'openai'}
+                disabled={!config || !!config.baseUrl || savingSetting || busy}
+                onChange={(e) => void changeSetting('/api/ai-settings', { mode: e.target.value })}
+              >
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Gemini</option>
+                <option value="both">{t('両方')}</option>
+              </select>
             </div>
             <dl>
               <dt id="live-provider-label">{t('聞き取り（Live）')}</dt>
@@ -222,14 +222,16 @@ export default function SettingsDialog({
                 ) : (
                   <select
                     aria-labelledby="live-provider-label"
-                    value={config?.liveProvider ?? 'openai'}
+                    value={config?.liveProvider ?? 'apple'}
                     disabled={!config || savingSetting || busy}
                     onChange={(event) =>
                       void changeSetting('/api/live-settings', { provider: event.target.value })
                     }
                   >
-                    <option value="openai">{config?.liveModels.openai || t('確認中')}</option>
-                    {config?.aiMode === 'gemini' && (
+                    {config?.aiMode !== 'gemini' && (
+                      <option value="openai">{config?.liveModels.openai || t('確認中')}</option>
+                    )}
+                    {config && config.aiMode !== 'openai' && (
                       <option value="gemini">{config.liveModels.gemini}</option>
                     )}
                     <option value="apple" disabled={!isDesktop()}>
@@ -237,18 +239,11 @@ export default function SettingsDialog({
                     </option>
                   </select>
                 )}
-                {config?.liveProvider === 'apple' && (
-                  <p className="field-help">
-                    {t(
-                      'macOS 26以降でMac内で文字起こしします。初回は会議の言語モデルをダウンロードします。',
-                    )}
-                  </p>
-                )}
               </dd>
               <dt id="refinement-provider-label">{t('聞き取り（Fixed）')}</dt>
               <dd>
-                {config?.aiMode !== 'gemini' ? (
-                  <span>{config?.refinementModels.openai || t('確認中')}</span>
+                {config?.aiMode !== 'both' ? (
+                  <span>{config?.models.refinement || t('確認中')}</span>
                 ) : (
                   <select
                     aria-labelledby="refinement-provider-label"
@@ -283,7 +278,8 @@ export default function SettingsDialog({
             disabled={
               busy ||
               savingSetting ||
-              (!openai.trim() && !(config?.aiMode === 'gemini' && gemini.trim())) ||
+              (!(config?.aiMode !== 'gemini' && openai.trim()) &&
+                !(config?.aiMode !== 'openai' && gemini.trim())) ||
               !isDesktop()
             }
             onClick={save}

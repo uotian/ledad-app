@@ -34,7 +34,7 @@ class ConnectionSettings(Model):
 
 
 class AIModeSettings(Model):
-    mode: Literal["openai", "gemini"]
+    mode: Literal["openai", "gemini", "both"]
 
 
 class RefinementSettings(Model):
@@ -81,6 +81,10 @@ class Generation(Model):
 
 class TextInput(Model):
     text: str = Field(min_length=1, max_length=20_000)
+
+
+class NameProbability(TextInput):
+    profile: Profile
 
 
 class Translation(TextInput):

@@ -45,7 +45,7 @@ If macOS blocks this trusted download, dismiss the alert and open **System Setti
 
 ### Register API keys
 
-Add your OpenAI API key in Settings → AI. To use Gemini too, enable the Gemini checkbox and add its key.
+In Settings → AI, choose OpenAI, Gemini, or Both and register the keys for your selection. Gemini works without an OpenAI key. Live transcription defaults to Apple in all modes; saved selections are preserved.
 
 A custom OpenAI-compatible `base_url` can route text and audio processing to your gateway. While set, Live transcription uses Apple and Gemini is disabled. The gateway must support the existing models and API formats; see [connection requirements](docs/design/05-ai/02-connection.md).
 

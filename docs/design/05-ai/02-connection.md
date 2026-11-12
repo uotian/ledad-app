@@ -19,7 +19,7 @@ OpenAI互換ゲートウェイへ文章・資料・音声処理を送るため�
 
 ## 指定中の制限と復元
 
-- 実効モードはOpenAIのみ、LiveはApple、Fixed・TTSはOpenAIです。Geminiキーと声の選択肢は表示しません。「Geminiも使う」はオフ・操作不可です。
+- 実効モードはOpenAIのみ、LiveはApple、Fixed・TTSはOpenAIです。Geminiキーと声の選択肢は表示しません。「使用するAI」はOpenAI・操作不可です。
 - 通常の`aiMode`とモード別の選択は保存したまま、実行時の値だけを上書きします。URLを空欄で保存すると元の選択に戻ります。
 - 音声出力には既存のOpenAIモードの声を使います。通常モードのGeminiの声は保持します。
 - Backendでもモード・Live・Fixedの個別変更、クラウドLive用トークン発行、Gemini音声出力を拒否します。Geminiクライアント生成自体も拒否し、旧クライアントや再試行経路からの新規送信を防ぎます。
@@ -43,3 +43,17 @@ URLは`state.json`の`baseUrl`に保存します。APIキーは既存のOpenAI�
 HTTPモックで各経路とモデル名、エラー／リダイレクト時に別ホストへ送らないこと、クライアント更新を確認します。ブラウザテストで保存・再読み込み・解除・選択復元・不正URL・表示幅を確認します。社内ゲートウェイとMacの実機音声によるE2Eは未検証です。
 
 実装：[Config](../../../backend/ledad/config.py)、[OpenAIProvider](../../../backend/ledad/ai/openai.py)、[Service](../../../backend/ledad/service.py)、[SettingsDialog](../../../src/components/settings/SettingsDialog.tsx)。
+
+## GeminiのSDKとAPIバージョン
+
+JavaScriptは`@google/genai` 3系、開発・ビルドにはNode.js 22以上を使います。Pythonの`google-genai`は既存の2系を維持し、APIバージョンを処理ごとに明示します。
+
+| 処理 | APIバージョン |
+| --- | --- |
+| 文章処理・資料解析・名前判定のInteractions、モデル一覧の確認 | `v1` |
+| Live文字起こし・一時トークン発行 | `v1beta` |
+| Fixed文字起こし・Gemini読み上げ | `v1beta` |
+
+2026-11-07確認の[公式対応表](https://ai.google.dev/gemini-api/docs/api-versions)では、Live・一時トークン・音声出力設定は`v1beta`のみです。Fixedで使う`transcription_config`も[v1betaのAPI参照](https://ai.google.dev/api/interactions-api)にあり、[v1のAPI参照](https://ai.google.dev/api/interactions-api-v1)にはないため、音声処理は一括で`v1`へ変更しません。モデル名・入力内容・保存・タイムアウト・再試行方針は維持します。
+
+SDK 3系の既定API・Node.js要件は[リリースノート](https://github.com/googleapis/js-genai/releases/tag/v3.0.0)を参照してください。SDKの一時トークン警告には`v1alpha`という表記がありますが、[現行の接続ガイド](https://ai.google.dev/gemini-api/docs/ephemeral-tokens)は`v1beta`を指定しています。公式ガイドに合わせ、明示したURLへの接続と処理別の送信先を実SDKの通信モックで検証します。実APIでの接続・音声品質は未検証です。

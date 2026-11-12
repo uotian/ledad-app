@@ -1,13 +1,18 @@
+import { NameCheckedText } from './NameProbability';
 import { useI18n } from '@/components/settings/LanguageProvider';
 import type { Language, Transcript } from '@/lib/session/schema';
 import { formatTranscript, formatTranscriptTime } from '@/lib/session/transcript-display';
 export default function TranscriptItem({
   item,
+  sessionId,
+  checkingNames,
   language,
   active,
   pendingTranslation,
 }: {
   item: Transcript;
+  sessionId: string;
+  checkingNames: boolean;
   language: Language;
   active: boolean;
   pendingTranslation?: { text: string; language: Language };
@@ -43,7 +48,9 @@ export default function TranscriptItem({
           </span>
         )}
       </div>
-      <p>{formatTranscript(item.text)}</p>
+      <p>
+        <NameCheckedText sessionId={sessionId} text={item.text} enabled={checkingNames} />
+      </p>
       {hasTranslation && (
         <p className="transcript-translation" lang={language}>
           {formatTranscript(translation)}

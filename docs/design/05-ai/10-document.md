@@ -2,6 +2,8 @@
 
 [AI Overview](00-overview.md)
 
+Gemini単独モードでは[Gemini文章処理](03-provider-modes.md)を使います。以下のAPI固有設定はOpenAI・両方モードのものです。プロンプト・入力範囲・出力は共通です。
+
 全資料の原本を一回の要求で渡し、会議共通の要約（`summary`）と用語集（`glossary`）を生成します。
 
 生成・再生成・失敗時の扱いは[資料の読み取り](../03-backend/01-operations.md#読み取りのタイミングと保存)を参照してください。

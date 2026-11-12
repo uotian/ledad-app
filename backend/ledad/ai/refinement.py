@@ -15,7 +15,8 @@ class Refinement:
         stage, usage_id, characters = "transcription", None, 0
         provider = self.config.refinement_provider()
         model = self.config.refinement_models()[provider]
-        transcriber = self.meeting_ai.provider if provider == "openai" else self.gemini
+        translation_provider = self.config.text_provider()
+        transcriber = self.meeting_ai.openai if provider == "openai" else self.gemini
 
         async def transcribe():
             nonlocal usage_id
@@ -45,7 +46,9 @@ class Refinement:
                     "translationLanguage": target_language,
                 }
         except (Exception, asyncio.CancelledError) as error:
-            error.ai_provider = provider if stage == "transcription" else "openai"
+            error.ai_provider = getattr(error, "ai_provider", None) or (
+                provider if stage == "transcription" else translation_provider
+            )
             error.ai_operation = (
                 "file_transcription" if stage == "transcription" else "transcript_translation"
             )

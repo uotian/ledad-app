@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { Session } from '@/lib/session/schema';
 import { formatTranscript, formatTranscriptTime } from '@/lib/session/transcript-display';
 import type { Meeting } from '@/hooks/useMeeting';
+import { NameCheckedText } from './NameProbability';
 import TranscriptItem from './TranscriptItem';
 import TestTranscriptInput from './TestTranscriptInput';
 export default function ConversationPanel({
@@ -42,6 +43,8 @@ export default function ConversationPanel({
             <TranscriptItem
               key={t.id}
               item={t}
+              sessionId={session.id}
+              checkingNames={session.status === 'active'}
               language={meeting.translationLanguage}
               active={matchesTranscript(t, meeting.generation.targetId)}
               pendingTranslation={meeting.pendingTranslations[t.id]}
@@ -59,7 +62,13 @@ export default function ConversationPanel({
               </time>
               <strong>Live</strong>
             </div>
-            <p>{formatTranscript(meeting.interim)}</p>
+            <p>
+              <NameCheckedText
+                sessionId={session.id}
+                text={meeting.interim}
+                enabled={session.status === 'active'}
+              />
+            </p>
             {meeting.interimTranslation && (
               <p className="transcript-translation" lang={meeting.translationLanguage}>
                 {formatTranscript(meeting.interimTranslation)}

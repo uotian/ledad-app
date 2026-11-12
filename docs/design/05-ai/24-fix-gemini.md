@@ -4,6 +4,8 @@
 
 録音をGemini Interactions APIで再認識します。自然言語のpromptはなく、音声入力と専用のtranscription設定を渡します。
 
+音声認識設定のため`v1beta`を維持します。[APIバージョンの選択理由](02-connection.md#geminiのsdkとapiバージョン)を参照してください。
+
 ## 基本情報
 
 | 項目                                          | 内容                                                |

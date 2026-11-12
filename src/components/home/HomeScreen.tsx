@@ -39,7 +39,7 @@ export default function HomeScreen({
   const [ready, setReady] = useState<{
     openai: boolean;
     gemini: boolean;
-    aiMode: 'openai' | 'gemini';
+    aiMode: 'openai' | 'gemini' | 'both';
   } | null>(null);
   const [error, setError] = useState('');
   const busy = meeting.starting || uploading;
@@ -56,7 +56,9 @@ export default function HomeScreen({
         if (active) setSessions(value);
       })
       .catch(fail);
-    void api<{ openai: boolean; gemini: boolean; aiMode: 'openai' | 'gemini' }>('/api/config')
+    void api<{ openai: boolean; gemini: boolean; aiMode: 'openai' | 'gemini' | 'both' }>(
+      '/api/config',
+    )
       .then((value) => {
         if (active) setReady(value);
       })
@@ -120,7 +122,7 @@ export default function HomeScreen({
           initialTab="keys"
           onClose={() => setSettingsOpen(false)}
           onSaved={() => {
-            void api<{ openai: boolean; gemini: boolean; aiMode: 'openai' | 'gemini' }>(
+            void api<{ openai: boolean; gemini: boolean; aiMode: 'openai' | 'gemini' | 'both' }>(
               '/api/config',
             )
               .then(setReady)
@@ -141,11 +143,12 @@ export default function HomeScreen({
           aria-label={t('AI接続設定を開く')}
         >
           <span
-            className={`status-dot ${ready?.openai && (ready.aiMode === 'openai' || ready.gemini) ? '' : 'status-dot-muted'}`}
+            className={`status-dot ${ready && (ready.aiMode === 'gemini' || ready.openai) && (ready.aiMode === 'openai' || ready.gemini) ? '' : 'status-dot-muted'}`}
           />
           {!ready
             ? t('設定を確認中')
-            : ready.openai && (ready.aiMode === 'openai' || ready.gemini)
+            : (ready.aiMode === 'gemini' || ready.openai) &&
+                (ready.aiMode === 'openai' || ready.gemini)
               ? t('AIキー設定済み')
               : t('APIキーの設定が必要です')}
         </button>
