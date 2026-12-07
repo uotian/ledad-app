@@ -22,7 +22,7 @@ async def test_provider_stream_requires_valid_completed_response(service, monkey
     output = json.dumps({'reply': reply}, ensure_ascii=False)
     response = {
         'id': 'resp_stream', 'object': 'response', 'created_at': 1,
-        'model': 'gpt-6.1-sol',
+        'model': 'gpt-6.2-sol',
         'status': ending if ending in ('incomplete', 'failed') else 'completed',
         'output': [{'type': 'message', 'id': 'msg_1', 'role': 'assistant',
                     'status': 'completed', 'content': [{'type': 'output_text',

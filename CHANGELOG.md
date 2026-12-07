@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) | [日本語](CHANGELOG.ja.md)
 
+## v0.10.0 — 2026-12-08
+
+- Choose OpenAI, Gemini, or both. Gemini can handle meetings with a Gemini key alone. New Live transcription settings default to Apple.
+- Microphone and system audio now use RNNoise noise suppression. Stopping capture preserves the last buffered audio.
+- Transcript lines can show an estimate of whether you were mentioned when you have registered your name or aliases.
+- Meeting Chat now uses GPT-6.2 Sol by default with OpenAI. New meetings include its rates in cost estimates.
+
+Building from source requires Node.js 22 or later.
+
 ## v0.9.2 — 2026-10-19
 
 - Live translation now sends updated transcription text without waiting for earlier translations, across Apple, Gemini, and OpenAI Live modes.

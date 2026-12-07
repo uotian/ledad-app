@@ -21,7 +21,7 @@
 | [26 Transcript Translate](26-transcript-translate.md) | 確定発言・Fix後の翻訳                   | OpenAI `gpt-6-luna`                |
 | [27 Live / OpenAI](27-live-openai.md) | ストリーミング認識 | `gpt-live-transcribe` |
 | [30 Analyze](30-analyze.md)                           | Topics・@You・Chat/Ask入力候補           | OpenAI `gpt-6-luna`                |
-| [31 Chat](31-chat.md)                                 | 本人への私的な相談回答                  | OpenAI `gpt-6.1-sol`               |
+| [31 Chat](31-chat.md)                                 | 本人への私的な相談回答                  | OpenAI `gpt-6.2-sol`               |
 | [32 Ask](32-ask.md)                                   | 会議相手に話す文の下書き・確認訳        | OpenAI `gpt-6-luna`                |
 | [33 TTS](33-tts.md)                                   | 発言文の読み上げ                        | OpenAI `gpt-4o-mini-tts` / Gemini `gemini-3.8-flash-lite-tts` |
 | [34 Summarize](34-summarize.md)                       | 終了後の議事録・要約                    | OpenAI `gpt-6-luna`                |

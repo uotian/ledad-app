@@ -24,6 +24,7 @@ def test_cached_input_cache_writes_reasoning_and_other_meetings(service):
     session.pricing = create_pricing_snapshot("2026-10-05T00:00:00Z")
     for model, expected in [
         ("gpt-6-luna", (100 * 0.1 + 100 * 0.125 + 800 * 0.01 + 200 * 0.5) / 1e6 * 157.58),
+        ("gpt-6.2-sol", (100 * 2 + 100 * 2.5 + 800 * 0.1 + 200 * 10) / 1e6 * 157.58),
         ("gpt-6.1-sol", (100 * 2 + 100 * 2.5 + 800 * 0.1 + 200 * 10) / 1e6 * 157.58),
         ("gpt-5.4-mini-2026-03-17", (200 * 0.75 + 800 * 0.075 + 200 * 4.5) / 1e6 * 157.58),
     ]:

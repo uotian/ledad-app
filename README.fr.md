@@ -28,7 +28,7 @@ Next.js gère l’interface et la transmission audio en temps réel, tandis que 
 ## Prérequis
 
 - Mac avec puce Apple Silicon, sous macOS 26 ou ultérieur
-- Clé API OpenAI (Gemini est facultatif)
+- Une clé API pour chaque service choisi (OpenAI, Gemini ou les deux)
 - [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) pour la conversion des fichiers PowerPoint
 
 ## Installation

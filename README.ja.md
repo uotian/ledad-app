@@ -28,7 +28,7 @@ Next.jsが画面とリアルタイムの音声送信を、Pythonが会議デー�
 ## 必要なもの
 
 - Apple Silicon搭載のMac、macOS 26以降
-- OpenAI APIキー（Geminiは任意）
+- 使用するサービスのAPIキー（OpenAI、Gemini、または両方）
 - [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)（PowerPointの変換に使用）
 
 ## セットアップ

@@ -28,7 +28,7 @@ Next.js 负责界面和实时音频传输，Python 负责会议数据管理和 A
 ## 使用要求
 
 - 搭载 Apple Silicon 的 Mac，macOS 26 或更高版本
-- OpenAI API 密钥（Gemini 为可选项）
+- 所选服务的 API 密钥（OpenAI、Gemini 或两者）
 - [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)（用于转换 PowerPoint 文件）
 
 ## 安装

@@ -11,7 +11,7 @@ Gemini単独モードでは[Gemini文章処理](03-provider-modes.md)を使い�
 | 設定                     | 値                                                                                |
 | ------------------------ | --------------------------------------------------------------------------------- |
 | API                      | OpenAI Responses                                                                  |
-| モデル                   | `OPENAI_CONSULTATION_MODEL`（既定`gpt-6.1-sol`）                                  |
+| モデル                   | `OPENAI_CONSULTATION_MODEL`（既定`gpt-6.2-sol`）                                  |
 | `reasoning.effort`       | `low`                                                                             |
 | `store`                  | `false`                                                                           |
 | 処理名                   | `meeting_consultation`                                                            |

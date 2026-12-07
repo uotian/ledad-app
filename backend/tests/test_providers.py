@@ -48,7 +48,7 @@ async def test_openai_connection_reuse_and_key_rotation(service, monkeypatch):
 @pytest.mark.parametrize(
     ("name", "model", "effort", "include_usage_id"),
     [
-        ("meeting_consultation", "gpt-6.1-sol", "low", False),
+        ("meeting_consultation", "gpt-6.2-sol", "low", False),
         ("meeting_candidates", "gpt-6-luna", "none", False),
         ("transcript_preview", "gpt-6-luna", "none", True),
         ("meeting_analyze", "gpt-6-luna", "low", False),
@@ -697,7 +697,7 @@ async def test_custom_endpoint_routes_all_openai_requests_without_fallback(servi
     assert [r.url.path for r in seen] == ['/company/v1/responses'] * 3 + ['/company/v1/audio/transcriptions', '/company/v1/audio/speech']
     assert all(r.url.host == 'gateway.example' for r in seen)
     assert all(r.headers['authorization'] == 'Bearer gateway-key' for r in seen)
-    assert [json.loads(r.content)['model'] for r in seen[:3]] == ['gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-luna']
+    assert [json.loads(r.content)['model'] for r in seen[:3]] == ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6-luna']
 
 
 async def test_endpoint_rotation_replaces_client_and_default_ignores_environment(service, monkeypatch):

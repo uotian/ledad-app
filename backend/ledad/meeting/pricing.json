@@ -1,7 +1,7 @@
 {
-  "version": "2026-10-22-gemini-text",
+  "version": "2026-12-08-gpt-6.2-sol",
   "capturedAt": "2026-10-08T00:00:00.000Z",
-  "checkedOn": "2026-10-22",
+  "checkedOn": "2026-12-08",
   "usdToJpy": 157.58,
   "exchangeRateDate": "2026-10-02",
   "exchangeRateSource": "https://www.boj.or.jp/statistics/market/forex/fxdaily/fxlist/fx261002.pdf",
@@ -31,6 +31,20 @@
       "outputUsdPerMillion": 0,
       "audioInputUsdPerMinute": 0.0045,
       "source": "https://developers.openai.com/api/docs/pricing#transcription-and-speech"
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": 0.1,
+      "cacheWriteUsdPerMillion": 2.5,
+      "outputUsdPerMillion": 10,
+      "longContext": {
+        "threshold": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
     },
     {
       "provider": "openai",

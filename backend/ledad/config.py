@@ -16,7 +16,7 @@ class Config:
     openai_key: str = ""
     gemini_key: str = ""
     openai_model: str = "gpt-6-luna"
-    consultation_model: str = "gpt-6.1-sol"
+    consultation_model: str = "gpt-6.2-sol"
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_consultation_model: str = "gemini-3.8-flash"
     stt_model: str = "gemini-3.5-transcribe-live"
@@ -33,7 +33,7 @@ class Config:
             openai_key=os.environ.get("OPENAI_API_KEY", ""),
             gemini_key=os.environ.get("GEMINI_API_KEY", ""),
             openai_model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-            consultation_model=os.environ.get("OPENAI_CONSULTATION_MODEL", "gpt-6.1-sol"),
+            consultation_model=os.environ.get("OPENAI_CONSULTATION_MODEL", "gpt-6.2-sol"),
             gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             gemini_consultation_model=os.environ.get("GEMINI_CONSULTATION_MODEL", "gemini-3.8-flash"),
             stt_model=os.environ.get("GEMINI_STT_MODEL", "gemini-3.5-transcribe-live"),

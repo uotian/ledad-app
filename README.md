@@ -28,7 +28,7 @@ Next.js handles the interface and real-time audio streaming, while Python manage
 ## Requirements
 
 - Apple Silicon Mac running macOS 26 or later
-- An OpenAI API key (Gemini is optional)
+- An API key for each provider you select (OpenAI, Gemini, or both)
 - [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) for PowerPoint conversion
 
 ## Setup
